@@ -18,6 +18,8 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "node apps/ingest/src/cli/migrate.ts",
+    "db:copy": "node apps/ingest/src/cli/db-copy.ts",
+    "with-db": "node scripts/with-db.ts",
     "ingest": "node apps/ingest/src/cli/ingest.ts",
     "search:debug": "node apps/ingest/src/cli/search-debug.ts",
     "chunks:stats": "node apps/ingest/src/cli/chunks-stats.ts",
@@ -33,7 +35,9 @@
     "eval:second-judge": "node packages/evals/src/cli/second-judge.ts",
     "dev:api": "node apps/api/src/node/server.ts",
     "build:worker": "pnpm --dir apps/api exec wrangler deploy --dry-run --outdir ../../data/worker-build",
-    "dev:worker": "pnpm --dir apps/api exec wrangler dev --local"
+    "dev:worker": "pnpm --dir apps/api exec wrangler dev --local",
+    "worker:secrets": "node scripts/worker-secrets.ts",
+    "smoke:api": "node scripts/smoke-api.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
