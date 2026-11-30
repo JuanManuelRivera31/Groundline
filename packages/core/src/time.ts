@@ -1,24 +1,30 @@
-const PACIFIC_TIME_ZONE = 'America/Los_Angeles';
 const HOUR_MS = 3_600_000;
-const DAY_SECONDS = 86_400;
+const DAY_MS = 86_400_000;
+const PST_OFFSET_MS = -8 * HOUR_MS;
+const PDT_OFFSET_MS = -7 * HOUR_MS;
 
-const wallClock = new Intl.DateTimeFormat('en-US', {
-  timeZone: PACIFIC_TIME_ZONE,
-  hourCycle: 'h23',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-});
+/** Epoch ms of 00:00 UTC on the n-th (1-based) Sunday of a month (0-based). */
+function nthSundayUtc(year: number, month: number, n: number): number {
+  const first = Date.UTC(year, month, 1);
+  const weekday = new Date(first).getUTCDay();
+  return first + (((7 - weekday) % 7) + (n - 1) * 7) * DAY_MS;
+}
 
-/** Seconds elapsed since local midnight on the Pacific wall clock. */
-function pacificWallSeconds(ms: number): number {
-  let seconds = 0;
-  for (const part of wallClock.formatToParts(new Date(ms))) {
-    if (part.type === 'hour') seconds += Number(part.value) * 3600;
-    else if (part.type === 'minute') seconds += Number(part.value) * 60;
-    else if (part.type === 'second') seconds += Number(part.value);
-  }
-  return seconds;
+/**
+ * UTC offset of America/Los_Angeles at an instant, by the US rules in force since
+ * 2007: daylight time from the second Sunday of March at 02:00 PST (10:00 UTC) to
+ * the first Sunday of November at 02:00 PDT (09:00 UTC).
+ *
+ * Arithmetic instead of Intl.DateTimeFormat: on Cloudflare Workers Free (10 ms CPU
+ * per request) loading time zone data and formatToParts cost a measurable share of
+ * a request (ADR-0013). Equality with Intl over 2007-2060 is a unit test; if the US
+ * rules change, that test fails against the updated tz data of the test runtime.
+ */
+function pacificOffsetMs(ms: number): number {
+  const year = new Date(ms).getUTCFullYear();
+  const dstStart = nthSundayUtc(year, 2, 2) + 10 * HOUR_MS;
+  const dstEnd = nthSundayUtc(year, 10, 1) + 9 * HOUR_MS;
+  return ms >= dstStart && ms < dstEnd ? PDT_OFFSET_MS : PST_OFFSET_MS;
 }
 
 /**
@@ -26,15 +32,12 @@ function pacificWallSeconds(ms: number): number {
  * Gemini API requests-per-day quotas reset at midnight Pacific time.
  */
 export function pacificDayStart(ms: number): number {
-  let candidate = ms - (((ms % 1000) + 1000) % 1000) - pacificWallSeconds(ms) * 1000;
-  // On DST transition days wall-clock time and elapsed time differ by one hour;
-  // nudge the candidate until it lands exactly on local midnight.
-  for (let i = 0; i < 3; i++) {
-    const wall = pacificWallSeconds(candidate);
-    if (wall === 0) return candidate;
-    candidate -= (wall >= DAY_SECONDS / 2 ? wall - DAY_SECONDS : wall) * 1000;
-  }
-  return candidate;
+  const offset = pacificOffsetMs(ms);
+  const localMidnight = Math.floor((ms + offset) / DAY_MS) * DAY_MS;
+  const start = localMidnight - offset;
+  // On DST transition days midnight has the offset from before the 02:00 switch.
+  const offsetAtStart = pacificOffsetMs(start);
+  return offsetAtStart === offset ? start : localMidnight - offsetAtStart;
 }
 
 /** Epoch ms of the next midnight in America/Los_Angeles (days are 23-25 h long). */
