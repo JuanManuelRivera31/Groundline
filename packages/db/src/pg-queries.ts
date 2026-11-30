@@ -127,6 +127,12 @@ const toHandoff = (r: HandoffRow): HandoffRecord => ({
   deliveredAt: r.delivered_at,
 });
 
+/** One statement of a non-interactive transaction (PgQueries.batch). */
+export interface BatchStatement {
+  readonly text: string;
+  readonly values?: readonly unknown[];
+}
+
 /** The query surface shared by pg.Pool, pg.PoolClient and pg.Client. */
 export interface PgConnection {
   query<R extends QueryResultRow = QueryResultRow>(text: string, values?: unknown[]): Promise<QueryResult<R>>;
@@ -140,9 +146,30 @@ export interface PgConnection {
 export abstract class PgQueries implements Db, ApiStore {
   /** Runs one statement. */
   protected abstract run<R extends QueryResultRow>(text: string, values?: unknown[]): Promise<QueryResult<R>>;
-  /** Runs `fn` on one dedicated connection (needed for transactions). */
+  /** Runs `fn` on one dedicated connection (needed for interactive transactions, e.g. ingest). */
   protected abstract withConnection<T>(fn: (connection: PgConnection) => Promise<T>): Promise<T>;
   abstract close(): Promise<void>;
+
+  /**
+   * Runs the statements in order in one READ COMMITTED transaction, non-interactively
+   * (no statement depends on the result of a previous one in application code). Over
+   * pg this is BEGIN ... COMMIT on one connection; the Neon HTTP adapter sends the
+   * whole batch in one request. Everything the API runs on Workers uses only run() and batch().
+   */
+  protected batch(statements: readonly BatchStatement[]): Promise<QueryResult[]> {
+    return this.withConnection(async (client) => {
+      await client.query('BEGIN');
+      try {
+        const results: QueryResult[] = [];
+        for (const st of statements) results.push(await client.query(st.text, st.values ? [...st.values] : undefined));
+        await client.query('COMMIT');
+        return results;
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    });
+  }
 
   async upsertSource(source: SourceInput): Promise<number> {
     const { rows } = await this.run<{ id: string }>(
@@ -423,32 +450,36 @@ export abstract class PgQueries implements Db, ApiStore {
     await this.run('SELECT 1');
   }
 
-  consumeRateLimit(request: RateLimitRequest): Promise<RateLimitDecision> {
-    return this.withConnection(async (client) => {
-      await client.query('BEGIN');
-      try {
-        // Transaction-level lock: serializes concurrent requests of one hash and
-        // works behind transaction-mode poolers (PgBouncer, Hyperdrive).
-        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [request.ipHash]);
-        const minuteStart = new Date(request.now.getTime() - 60_000);
-        const { rows } = await client.query<{ minute_count: string; day_count: string; oldest: Date | null }>(
-          `SELECT count(*) FILTER (WHERE ts > $2) AS minute_count,
-                  count(*) FILTER (WHERE ts >= $3) AS day_count,
-                  min(ts) FILTER (WHERE ts > $2) AS oldest
-           FROM demo_requests WHERE ip_hash = $1 AND ts >= least($2::timestamptz, $3::timestamptz)`,
-          [request.ipHash, minuteStart, request.dayStart],
-        );
-        const minuteCount = Number(rows[0]?.minute_count ?? 0);
-        const dayCount = Number(rows[0]?.day_count ?? 0);
-        const allowed = minuteCount < request.perMinute && dayCount < request.perDay;
-        if (allowed) await client.query('INSERT INTO demo_requests (ip_hash, ts) VALUES ($1, $2)', [request.ipHash, request.now]);
-        await client.query('COMMIT');
-        return { allowed, minuteCount, dayCount, oldestInMinute: rows[0]?.oldest ?? null };
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      }
-    });
+  async consumeRateLimit(request: RateLimitRequest): Promise<RateLimitDecision> {
+    const minuteStart = new Date(request.now.getTime() - 60_000);
+    const [, counted] = await this.batch([
+      // Transaction-level lock: serializes concurrent requests of one hash and works
+      // behind transaction-mode poolers (PgBouncer, Hyperdrive) and Neon HTTP batches.
+      { text: 'SELECT pg_advisory_xact_lock(hashtext($1))', values: [request.ipHash] },
+      // One statement counts and, only when both windows have room, records the request.
+      // The counts are those before the insert (the CTE sees the statement's snapshot).
+      {
+        text: `WITH counts AS (
+                 SELECT count(*) FILTER (WHERE ts > $2) AS minute_count,
+                        count(*) FILTER (WHERE ts >= $3) AS day_count,
+                        min(ts) FILTER (WHERE ts > $2) AS oldest
+                 FROM demo_requests WHERE ip_hash = $1 AND ts >= least($2::timestamptz, $3::timestamptz)
+               ), recorded AS (
+                 INSERT INTO demo_requests (ip_hash, ts)
+                 SELECT $1, $4 FROM counts WHERE minute_count < $5::int AND day_count < $6::int
+                 RETURNING 1
+               )
+               SELECT minute_count, day_count, oldest, (SELECT count(*) FROM recorded) AS recorded FROM counts`,
+        values: [request.ipHash, minuteStart, request.dayStart, request.now, request.perMinute, request.perDay],
+      },
+    ]);
+    const row = counted?.rows[0] as { minute_count: string; day_count: string; oldest: Date | null; recorded: string } | undefined;
+    return {
+      allowed: Number(row?.recorded ?? 0) > 0,
+      minuteCount: Number(row?.minute_count ?? 0),
+      dayCount: Number(row?.day_count ?? 0),
+      oldestInMinute: row?.oldest ?? null,
+    };
   }
 
   async insertConversation(c: ConversationRecord): Promise<void> {
@@ -635,22 +666,12 @@ export abstract class PgQueries implements Db, ApiStore {
     };
   }
 
-  purgeExpired(cutoffs: { readonly conversationsBefore: Date; readonly rateLimitBefore: Date }): Promise<PurgeResult> {
-    return this.withConnection(async (client) => {
-      await client.query('BEGIN');
-      try {
-        const handoffs = await client.query(
-          'DELETE FROM handoffs WHERE conversation_id IN (SELECT id FROM conversations WHERE created_at < $1)',
-          [cutoffs.conversationsBefore],
-        );
-        const conversations = await client.query('DELETE FROM conversations WHERE created_at < $1', [cutoffs.conversationsBefore]);
-        const events = await client.query('DELETE FROM demo_requests WHERE ts < $1', [cutoffs.rateLimitBefore]);
-        await client.query('COMMIT');
-        return { conversations: conversations.rowCount ?? 0, handoffs: handoffs.rowCount ?? 0, rateLimitEvents: events.rowCount ?? 0 };
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      }
-    });
+  async purgeExpired(cutoffs: { readonly conversationsBefore: Date; readonly rateLimitBefore: Date }): Promise<PurgeResult> {
+    const [handoffs, conversations, events] = await this.batch([
+      { text: 'DELETE FROM handoffs WHERE conversation_id IN (SELECT id FROM conversations WHERE created_at < $1)', values: [cutoffs.conversationsBefore] },
+      { text: 'DELETE FROM conversations WHERE created_at < $1', values: [cutoffs.conversationsBefore] },
+      { text: 'DELETE FROM demo_requests WHERE ts < $1', values: [cutoffs.rateLimitBefore] },
+    ]);
+    return { conversations: conversations?.rowCount ?? 0, handoffs: handoffs?.rowCount ?? 0, rateLimitEvents: events?.rowCount ?? 0 };
   }
 }
