@@ -1,5 +1,6 @@
 import { parseConfig, type EnvRecord } from '@groundline/core';
-import { ClientDb } from '@groundline/db/workers';
+import { ClientDb, NeonHttpDb } from '@groundline/db/workers';
+import type { Store } from './ask.ts';
 import type { Hono } from 'hono';
 import { createApp, runRetention } from './app.ts';
 import { parseApiConfig } from './config.ts';
@@ -7,9 +8,16 @@ import { errorLabel, jsonLogger } from './logger.ts';
 
 /**
  * Cloudflare Workers entry point (ADR-0013). Same app as Node; the differences
- * are only here: one pg.Client per request (ClientDb) through Hyperdrive or
- * DATABASE_URL, the client IP from CF-Connecting-IP, the country from
- * request.cf.country, waitUntil for deferred work, and a daily cron for retention.
+ * are only here: the database adapter, the client IP from CF-Connecting-IP, the
+ * country from request.cf.country, waitUntil for deferred work, and a daily cron
+ * for retention.
+ *
+ * DB_DRIVER picks the adapter:
+ * - "neon-http": NeonHttpDb over DATABASE_URL (Neon's HTTP endpoint, one fetch per
+ *   statement or batch). The demo's choice: pg + Hyperdrive measured above the Free
+ *   plan's 10 ms CPU per request (ADR-0013).
+ * - "pg" (default): one pg.Client per request (ClientDb) through the HYPERDRIVE
+ *   binding or DATABASE_URL, for Postgres hosts without an HTTP endpoint.
  */
 
 interface HyperdriveBinding {
@@ -27,8 +35,23 @@ interface ExecutionContextLike {
 
 interface Built {
   readonly app: Hono<never>;
-  readonly connectionString: string;
   readonly retention: () => Promise<void>;
+}
+
+type StoreFactory = () => Store & { close(): Promise<void> };
+
+/** The per-request database adapter for this deployment, or an error naming the setting. */
+export function storeFactory(env: WorkerEnv, vars: Readonly<Record<string, string | undefined>>): StoreFactory {
+  const driver = vars.DB_DRIVER?.trim() ? vars.DB_DRIVER.trim() : 'pg';
+  if (driver === 'neon-http') {
+    const url = vars.DATABASE_URL;
+    if (!url) throw new Error('DB_DRIVER=neon-http needs the DATABASE_URL secret.');
+    return () => new NeonHttpDb(url);
+  }
+  if (driver !== 'pg') throw new Error('DB_DRIVER must be "neon-http" or "pg".');
+  const connectionString = env.HYPERDRIVE?.connectionString ?? vars.DATABASE_URL;
+  if (!connectionString) throw new Error('No database: bind HYPERDRIVE or set DATABASE_URL.');
+  return () => new ClientDb(connectionString);
 }
 
 const logger = jsonLogger();
@@ -47,13 +70,12 @@ function build(env: WorkerEnv): Built {
   const vars = envRecord(env);
   const config = parseApiConfig(vars, 'workers');
   const appConfig = parseConfig(vars);
-  const connectionString = env.HYPERDRIVE?.connectionString ?? vars.DATABASE_URL;
-  if (!connectionString) throw new Error('No database: bind HYPERDRIVE or set DATABASE_URL.');
+  const openDb = storeFactory(env, vars);
   const app = createApp({
     config,
     appConfig,
     openStore: () => {
-      const db = new ClientDb(connectionString);
+      const db = openDb();
       return { store: db, close: () => db.close() };
     },
     clientInfo: (c) => {
@@ -69,7 +91,7 @@ function build(env: WorkerEnv): Built {
     },
   });
   const retention = async (): Promise<void> => {
-    const db = new ClientDb(connectionString);
+    const db = openDb();
     try {
       const r = await runRetention(db, config, Date.now());
       logger.info({ event: 'retention', count: r.conversations + r.rateLimitEvents });
@@ -77,7 +99,7 @@ function build(env: WorkerEnv): Built {
       await db.close();
     }
   };
-  const result: Built = { app: app as unknown as Hono<never>, connectionString, retention };
+  const result: Built = { app: app as unknown as Hono<never>, retention };
   built.set(env, result);
   return result;
 }

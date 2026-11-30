@@ -1,19 +1,25 @@
 import { FakeEmbeddingClient, FakeGenerationClient, parseConfig } from '@groundline/core';
-import { ClientDb } from '@groundline/db/workers';
+import { ClientDb, NeonHttpDb } from '@groundline/db/workers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { parseApiConfig } from '../src/config.ts';
 import { jsonLogger } from '../src/logger.ts';
+import { FAKE_NEON_URL, installFakeNeonHttp, type FakeNeonHttp } from '../../../packages/db/test/neon-http-fake.ts';
 import { PG_TEST_URL, temporarySchema } from '../../../packages/db/test/pg-schema.ts';
 import { ADMIN_TOKEN, answeredReply, apiEnv, engineEnv } from './harness.ts';
 
 const DIMS = 768;
 const Q = 'How long is the free trial?';
 
-describe.skipIf(!PG_TEST_URL)('API on the local Postgres with a per-request ClientDb (pnpm test:db)', () => {
+type Adapter = 'ClientDb' | 'NeonHttpDb';
+
+// The same API flow with each Workers adapter: pg per request, and Neon HTTP through a
+// fake endpoint that runs on the same local Postgres (no network).
+describe.skipIf(!PG_TEST_URL).each<Adapter>(['ClientDb', 'NeonHttpDb'])('API on the local Postgres with a per-request %s (pnpm test:db)', (adapter) => {
   let schema: { url: string; drop: () => Promise<void> };
-  const opened: ClientDb[] = [];
-  const closed: ClientDb[] = [];
+  let fake: FakeNeonHttp | undefined;
+  const opened: (ClientDb | NeonHttpDb)[] = [];
+  const closed: (ClientDb | NeonHttpDb)[] = [];
   const deferred: Promise<unknown>[] = [];
   const gen = new FakeGenerationClient([answeredReply(), answeredReply()], 'gen-a');
   let app: ReturnType<typeof createApp>;
@@ -44,11 +50,12 @@ describe.skipIf(!PG_TEST_URL)('API on the local Postgres with a per-request Clie
     } finally {
       await seed.close();
     }
+    if (adapter === 'NeonHttpDb') fake = installFakeNeonHttp(schema.url);
     app = createApp({
       config: parseApiConfig(apiEnv(), 'workers'),
       appConfig: parseConfig(engineEnv({ EMBEDDING_DIMS: String(DIMS) })),
       openStore: () => {
-        const db = new ClientDb(schema.url);
+        const db = adapter === 'ClientDb' ? new ClientDb(schema.url) : new NeonHttpDb(FAKE_NEON_URL);
         opened.push(db);
         return {
           store: db,
@@ -70,6 +77,7 @@ describe.skipIf(!PG_TEST_URL)('API on the local Postgres with a per-request Clie
 
   afterAll(async () => {
     await Promise.allSettled(deferred);
+    await fake?.restore();
     await schema.drop();
   });
 

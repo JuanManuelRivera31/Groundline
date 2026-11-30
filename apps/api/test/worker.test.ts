@@ -1,5 +1,7 @@
+import { neonConfig } from '@neondatabase/serverless';
+import { ClientDb, NeonHttpDb } from '@groundline/db/workers';
 import { describe, expect, it } from 'vitest';
-import worker from '../src/worker.ts';
+import worker, { storeFactory } from '../src/worker.ts';
 import { IP_SECRET } from './harness.ts';
 
 /** Collects waitUntil promises like the Workers runtime does. */
@@ -49,5 +51,35 @@ describe('Workers entry point', () => {
       console.log = original;
     }
     expect(lines.some((l) => l.includes('"event":"retention_failed"'))).toBe(true);
+  });
+
+  it('picks the database adapter from DB_DRIVER', () => {
+    expect(storeFactory({}, { DATABASE_URL: DOWN_DB })()).toBeInstanceOf(ClientDb);
+    expect(storeFactory({ HYPERDRIVE: { connectionString: DOWN_DB } }, { DB_DRIVER: 'pg' })()).toBeInstanceOf(ClientDb);
+    expect(storeFactory({}, { DB_DRIVER: 'neon-http', DATABASE_URL: 'postgresql://u:p@ep-x.us-east-1.aws.neon.tech/db' })()).toBeInstanceOf(NeonHttpDb);
+    expect(() => storeFactory({}, { DB_DRIVER: 'neon-http' })).toThrow(/needs the DATABASE_URL secret/);
+    expect(() => storeFactory({}, { DB_DRIVER: 'mysql', DATABASE_URL: DOWN_DB })).toThrow(/DB_DRIVER must be/);
+    expect(() => storeFactory({}, {})).toThrow(/No database/);
+  });
+
+  it('with DB_DRIVER=neon-http, each statement is one fetch to the Neon HTTP endpoint', async () => {
+    const calls: { url: string; body: unknown; connection: string | null }[] = [];
+    const previous: unknown = neonConfig.fetchFunction;
+    neonConfig.fetchFunction = (url: string, init: RequestInit) => {
+      calls.push({ url, body: typeof init.body === 'string' ? JSON.parse(init.body) : null, connection: new Headers(init.headers).get('Neon-Connection-String') });
+      return Promise.resolve(Response.json({ command: 'SELECT', rowCount: 1, fields: [{ name: '?column?', dataTypeID: 23 }], rows: [['1']] }));
+    };
+    try {
+      const { ctx, settle } = executionContext();
+      const url = 'postgresql://u:p@ep-worker-test.us-east-1.aws.neon.tech/neondb';
+      const res = await worker.fetch(new Request('https://api.test/v1/health'), { IP_HASH_SECRET: IP_SECRET, DB_DRIVER: 'neon-http', DATABASE_URL: url }, ctx);
+      expect(await res.json()).toEqual({ status: 'ok', db: 'ok' });
+      await settle();
+      // The driver posts to Neon's regional SQL API and adds its own application_name.
+      expect(calls.map((c) => ({ url: c.url, body: c.body }))).toEqual([{ url: 'https://api.us-east-1.aws.neon.tech/sql', body: { query: 'SELECT 1', params: [] } }]);
+      expect(calls[0]?.connection?.startsWith(`${url}?application_name=`)).toBe(true);
+    } finally {
+      neonConfig.fetchFunction = previous;
+    }
   });
 });
