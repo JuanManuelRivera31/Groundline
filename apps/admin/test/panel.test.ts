@@ -83,6 +83,8 @@ describe('Panel', () => {
     const p = await panel();
     const rows = p.root.querySelectorAll('tbody tr:not(.detail)');
     expect(rows).toHaveLength(25);
+    // Narrow screens stack each row as a card labelled by its column.
+    expect(rows[0]?.querySelector('td')?.dataset.label).toBe('When (UTC)');
     expect(p.root.querySelector<HTMLButtonElement>('button.more')?.hidden).toBe(false);
     const answered = SAMPLE.conversations.find((c) => c.status === 'answered' && c.sources.length > 0);
     // Find that row through the filter, then expand it.

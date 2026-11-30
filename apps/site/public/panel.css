@@ -122,3 +122,18 @@ figcaption { font-weight: 650; margin-bottom: 8px; }
 .chart-tip[hidden] { display: none; }
 .chart-tip span { display: inline-flex; align-items: center; gap: 6px; }
 .chart-tip .swatch { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6); }
+
+/* Narrow screens: each table row becomes a card with labelled values. */
+@media (max-width: 640px) {
+  .table-wrap.cards { background: none; border: 0; overflow: visible; }
+  .table-wrap.cards table, .table-wrap.cards tbody, .table-wrap.cards tr, .table-wrap.cards td { display: block; width: 100%; }
+  .table-wrap.cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .table-wrap.cards tbody tr { margin-bottom: 10px; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  .table-wrap.cards tbody tr.detail { margin-top: -10px; border-top: 0; border-radius: 0 0 10px 10px; padding: 0; }
+  .table-wrap.cards td { display: flex; gap: 12px; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--grid); text-align: right; }
+  .table-wrap.cards td:last-child { border-bottom: 0; }
+  .table-wrap.cards td[data-label]::before { content: attr(data-label); flex: none; color: var(--muted); font-size: 0.8rem; font-weight: 600; text-align: left; }
+  .table-wrap.cards td.question { display: block; min-width: 0; max-width: none; text-align: left; }
+  .table-wrap.cards td.question::before { display: block; margin-bottom: 2px; }
+  .table-wrap.cards tr.detail td { display: block; text-align: left; }
+}

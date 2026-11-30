@@ -182,7 +182,8 @@ export function availabilityChart(doc: Document, days: readonly DayRow[], width:
 
   const target = scale(0.95);
   svg.appendChild(svgEl(doc, 'line', { x1: f.left, x2: f.width - f.right, y1: target, y2: target, stroke: '#8c2b1d', 'stroke-width': 1, 'shape-rendering': 'crispEdges' }));
-  const tl = svgEl(doc, 'text', { x: f.width - f.right, y: target - 5, 'text-anchor': 'end', 'font-size': 12, fill: '#8c2b1d' });
+  // Below the line, at the right: the points above 95% never cover it.
+  const tl = svgEl(doc, 'text', { x: f.width - f.right, y: target + 15, 'text-anchor': 'end', 'font-size': 12, fill: '#8c2b1d' });
   tl.textContent = 'Target 95%';
   svg.appendChild(tl);
 

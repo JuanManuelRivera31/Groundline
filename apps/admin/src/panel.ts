@@ -44,8 +44,9 @@ function badge(doc: Document, status: string): HTMLElement {
   return b;
 }
 
-function table(doc: Document, caption: string, headers: readonly string[]): { wrap: HTMLElement; body: HTMLTableSectionElement } {
-  const wrap = el(doc, 'div', 'table-wrap');
+/** `cards`: narrow screens stack each row as a labelled card (text-heavy tables); otherwise the table scrolls sideways. */
+function table(doc: Document, caption: string, headers: readonly string[], cards = false): { wrap: HTMLElement; body: HTMLTableSectionElement } {
+  const wrap = el(doc, 'div', cards ? 'table-wrap cards' : 'table-wrap');
   wrap.tabIndex = 0;
   wrap.setAttribute('role', 'region');
   wrap.setAttribute('aria-label', caption);
@@ -67,6 +68,9 @@ function table(doc: Document, caption: string, headers: readonly string[]): { wr
 
 function cell(doc: Document, row: HTMLTableRowElement, content: string | Node, className?: string): HTMLTableCellElement {
   const td = el(doc, 'td', className);
+  // The column name, shown before the value when narrow screens stack each row as a card.
+  const label = row.closest('table')?.querySelectorAll('thead th')[row.children.length]?.textContent;
+  if (label) td.dataset.label = label;
   if (typeof content === 'string') td.textContent = content;
   else td.appendChild(content);
   row.appendChild(td);
@@ -225,7 +229,7 @@ export class Panel {
     bar.append(label, select);
     out.appendChild(bar);
 
-    const { wrap, body } = table(doc, 'Conversations', ['When (UTC)', 'Status', 'Question', 'Answered by', 'Latency', 'Similarity']);
+    const { wrap, body } = table(doc, 'Conversations', ['When (UTC)', 'Status', 'Question', 'Answered by', 'Latency', 'Similarity'], true);
     out.appendChild(wrap);
     const more = el(doc, 'button', 'more', 'Load more');
     more.type = 'button';
@@ -233,7 +237,7 @@ export class Panel {
       const page = await this.source.conversations({ status: status || undefined, before, limit: PAGE });
       for (const c of page.items) this.conversationRow(body, c);
       if (page.items.length === 0 && !before) {
-        const tr = el(doc, 'tr');
+        const tr = body.appendChild(el(doc, 'tr'));
         const td = cell(doc, tr, 'No conversations yet.', 'muted');
         td.colSpan = 6;
         body.appendChild(tr);
@@ -253,7 +257,7 @@ export class Panel {
 
   private conversationRow(body: HTMLTableSectionElement, c: ConversationItem): void {
     const doc = this.doc;
-    const tr = el(doc, 'tr');
+    const tr = body.appendChild(el(doc, 'tr'));
     cell(doc, tr, utcTime(c.created_at), 'nowrap');
     cell(doc, tr, badge(doc, c.status));
     const toggle = el(doc, 'button', 'row-toggle', c.question ?? '(not stored: region-blocked request)');
@@ -306,7 +310,7 @@ export class Panel {
     const doc = this.doc;
     const out = el(doc, 'div');
     out.appendChild(this.heading('Hand-offs', 'Cases where a visitor asked for a person. In the demo no webhook is configured, so nobody is notified.'));
-    const { wrap, body } = table(doc, 'Hand-off cases', ['When (UTC)', 'Bot status', 'Question', 'Note', 'Delivery']);
+    const { wrap, body } = table(doc, 'Hand-off cases', ['When (UTC)', 'Bot status', 'Question', 'Note', 'Delivery'], true);
     out.appendChild(wrap);
     const more = el(doc, 'button', 'more', 'Load more');
     more.type = 'button';
@@ -314,7 +318,7 @@ export class Panel {
       const page = await this.source.handoffs({ before, limit: PAGE });
       for (const h of page.items) this.handoffRow(body, h);
       if (page.items.length === 0 && !before) {
-        const tr = el(doc, 'tr');
+        const tr = body.appendChild(el(doc, 'tr'));
         const td = cell(doc, tr, 'No hand-off cases yet.', 'muted');
         td.colSpan = 5;
         body.appendChild(tr);
@@ -331,7 +335,7 @@ export class Panel {
 
   private handoffRow(body: HTMLTableSectionElement, h: HandoffItem): void {
     const doc = this.doc;
-    const tr = el(doc, 'tr');
+    const tr = body.appendChild(el(doc, 'tr'));
     cell(doc, tr, utcTime(h.created_at), 'nowrap');
     cell(doc, tr, badge(doc, h.bot_status));
     const toggle = el(doc, 'button', 'row-toggle', h.question ?? '(not stored)');
@@ -407,7 +411,8 @@ export class Panel {
     out.appendChild(this.heading('Usage & availability', 'Per UTC day. Availability = share of conversations that needed the model and got a model answer.'));
     const daily = await this.source.daily(days);
     out.appendChild(this.tiles(daily));
-    const width = Math.max(320, Math.min(960, (this.view.clientWidth || 720) - 2));
+    // The figure's padding and border take 34 px of the view's width.
+    const width = Math.max(300, Math.min(1400, (this.view.clientWidth || 720) - 34));
     const charts = el(doc, 'div', 'charts');
     const c1 = el(doc, 'figure');
     c1.append(el(doc, 'figcaption', undefined, 'Conversations per day by status'), statusChart(doc, daily.days, width));
@@ -418,7 +423,7 @@ export class Panel {
 
     const { wrap, body } = table(doc, 'Daily breakdown', ['Day', 'Conversations', ...STATUSES.map(statusLabel), 'Availability', 'p50', 'p95', 'Tokens', 'Equivalent cost']);
     for (const d of [...daily.days].reverse()) {
-      const tr = el(doc, 'tr');
+      const tr = body.appendChild(el(doc, 'tr'));
       cell(doc, tr, shortDay(d.day), 'nowrap');
       cell(doc, tr, integer(d.conversations), 'num');
       for (const s of STATUSES) cell(doc, tr, integer(d.by_status[s] ?? 0), 'num');
@@ -433,7 +438,7 @@ export class Panel {
 
     const usage = table(doc, 'Gemini API calls per model and day', ['Day', 'Model', 'Calls', 'Failed', 'Prompt tokens', 'Output tokens']);
     for (const u of [...daily.api_usage].reverse()) {
-      const tr = el(doc, 'tr');
+      const tr = usage.body.appendChild(el(doc, 'tr'));
       cell(doc, tr, shortDay(u.day), 'nowrap');
       cell(doc, tr, u.model);
       cell(doc, tr, integer(u.calls), 'num');
