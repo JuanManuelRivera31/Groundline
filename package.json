@@ -34,12 +34,13 @@
     "eval:revalidate": "node packages/evals/src/cli/revalidate.ts",
     "eval:second-judge": "node packages/evals/src/cli/second-judge.ts",
     "dev:api": "node apps/api/src/node/server.ts",
-    "build:worker": "pnpm --dir apps/api exec wrangler deploy --dry-run --outdir ../../data/worker-build",
+    "build:worker": "pnpm build:site && pnpm --dir apps/api exec wrangler deploy --dry-run --outdir ../../data/worker-build",
     "dev:worker": "pnpm --dir apps/api exec wrangler dev --local --var DB_DRIVER:pg --var DATABASE_URL:postgres://groundline:groundline@127.0.0.1:54329/groundline",
     "worker:secrets": "node scripts/worker-secrets.ts",
     "wrangler": "node scripts/wrangler.ts",
     "smoke:api": "node scripts/smoke-api.ts",
-    "sample:build": "node scripts/build-sample-dashboard.ts"
+    "sample:build": "node scripts/build-sample-dashboard.ts",
+    "build:site": "node apps/site/build.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

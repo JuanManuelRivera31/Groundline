@@ -84,7 +84,6 @@ function tooltipFor(box: HTMLElement): { show: (x: number, rows: readonly (reado
         if (color) {
           const sw = doc.createElement('i');
           sw.className = 'swatch';
-          sw.dataset.color = color;
           sw.style.setProperty('--swatch', color);
           row.appendChild(sw);
         }

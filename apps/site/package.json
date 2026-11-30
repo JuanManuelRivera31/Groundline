@@ -1,0 +1,19 @@
+{
+  "name": "@groundline/site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Demo page and the static build served as Workers static assets next to the API.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@groundline/admin": "workspace:*",
+    "@groundline/widget": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
