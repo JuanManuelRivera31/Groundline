@@ -82,6 +82,12 @@ export class MemoryStore implements Store {
   sumApiRequestsSince(since: Date, model: string): Promise<number> {
     return Promise.resolve(this.usage.filter((u) => u.model === model && u.ts >= since).reduce((s, u) => s + u.requests, 0));
   }
+  async sumApiRequestsByModelSince(since: Date, models: readonly string[]): Promise<Map<string, number>> {
+    const totals = new Map<string, number>();
+    for (const m of models) totals.set(m, await this.sumApiRequestsSince(since, m));
+    return totals;
+  }
+
 
   searchVector(vector: readonly number[], embeddingModel: string, limit: number): Promise<SearchHit[]> {
     const hits = this.chunks

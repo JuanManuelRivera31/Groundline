@@ -71,6 +71,7 @@ describe.skipIf(!PG_TEST_URL)('Postgres adapters against the local database (pnp
       expect((await db.getCachedEmbeddings(['k1'])).get('k1')?.[3]).toBe(1);
       await db.recordApiUsage({ kind: 'generate', model: 'gen', requests: 1, estTokens: 10, httpStatus: 200, promptTokens: 5, outputTokens: 2 });
       expect(await db.sumApiRequestsSince(new Date(Date.now() - 60_000), 'gen')).toBe(1);
+      expect(await db.sumApiRequestsByModelSince(new Date(Date.now() - 60_000), ['gen', 'unused', 'gen'])).toEqual(new Map([['gen', 1], ['unused', 0]]));
       await db.ping();
     } finally {
       await db.close();

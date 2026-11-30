@@ -134,6 +134,8 @@ export interface Db {
   recordApiUsage(usage: ApiUsageInput): Promise<void>;
   /** Sum of `requests` for a model since `since` (all kinds), for the daily quota. */
   sumApiRequestsSince(since: Date, model: string): Promise<number>;
+  /** The same sums for several models in one query (every model gets an entry, 0 when unused). */
+  sumApiRequestsByModelSince(since: Date, models: readonly string[]): Promise<Map<string, number>>;
 
   startIngestRun(run: IngestRunStart): Promise<number>;
   finishIngestRun(id: number, result: IngestRunFinish): Promise<void>;

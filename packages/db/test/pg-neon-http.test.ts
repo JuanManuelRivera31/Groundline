@@ -80,6 +80,7 @@ describe.skipIf(!PG_TEST_URL)('NeonHttpDb over a fake Neon HTTP endpoint on the 
       expect((await db.getCachedEmbeddings(['k1', 'missing'])).get('k1')).toEqual(unit(3));
       await db.recordApiUsage({ kind: 'api_embed_query', model: 'gen', requests: 2, estTokens: 10, httpStatus: 200, promptTokens: 5, outputTokens: 2 });
       expect(await db.sumApiRequestsSince(new Date(Date.now() - 60_000), 'gen')).toBe(2);
+      expect(await db.sumApiRequestsByModelSince(new Date(Date.now() - 60_000), ['gen', 'other'])).toEqual(new Map([['gen', 2], ['other', 0]]));
     } finally {
       await db.close();
       await pgDb.close();

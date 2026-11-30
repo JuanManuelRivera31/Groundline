@@ -342,6 +342,17 @@ export abstract class PgQueries implements Db, ApiStore {
     return Number(rows[0]?.total ?? 0);
   }
 
+  async sumApiRequestsByModelSince(since: Date, models: readonly string[]): Promise<Map<string, number>> {
+    const totals = new Map(models.map((m) => [m, 0]));
+    if (models.length === 0) return totals;
+    const { rows } = await this.run<{ model: string; total: string | null }>(
+      'SELECT model, sum(requests) AS total FROM api_usage WHERE ts >= $1 AND model = ANY($2::text[]) GROUP BY model',
+      [since, [...new Set(models)]],
+    );
+    for (const r of rows) totals.set(r.model, Number(r.total ?? 0));
+    return totals;
+  }
+
   async startIngestRun(run: IngestRunStart): Promise<number> {
     const { rows } = await this.run<{ id: string }>(
       `INSERT INTO ingest_runs (source_id, commit_sha, embedding_model, embedding_dims, status)

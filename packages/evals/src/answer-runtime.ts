@@ -32,7 +32,14 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 /** The Db methods the answer engine needs (the API store implements the same subset). */
 export type AnswerRuntimeDb = Pick<
   Db,
-  'getCachedEmbeddings' | 'putCachedEmbeddings' | 'recordApiUsage' | 'sumApiRequestsSince' | 'searchVector' | 'searchFullText' | 'searchCandidates'
+  | 'getCachedEmbeddings'
+  | 'putCachedEmbeddings'
+  | 'recordApiUsage'
+  | 'sumApiRequestsSince'
+  | 'sumApiRequestsByModelSince'
+  | 'searchVector'
+  | 'searchFullText'
+  | 'searchCandidates'
 >;
 
 export interface QuotaStatus {
@@ -97,10 +104,15 @@ export async function createAnswerRuntime(
   const emb = config.embedding;
   const gen = config.generation;
   const mode: AnswerMode = options.mode ?? 'eval';
-  const embeddingQuota = await quotaToday(db, emb.model, emb.limits.rpd);
   const models = mode === 'eval' ? [options.primaryModel ?? gen.model] : gen.models;
-  const generationQuotas: QuotaStatus[] = [];
-  for (const m of models) generationQuotas.push(await quotaToday(db, m, (gen.limitsByModel[m] ?? gen.limits).rpd));
+  // One query for the embedding model and every chain model (one round trip on Workers).
+  const used = await db.sumApiRequestsByModelSince(new Date(pacificDayStart(Date.now())), [emb.model, ...models]);
+  const status = (model: string, rpd: number): QuotaStatus => {
+    const n = used.get(model) ?? 0;
+    return { model, used: n, limit: rpd, remaining: Math.max(0, rpd - n) };
+  };
+  const embeddingQuota = status(emb.model, emb.limits.rpd);
+  const generationQuotas: QuotaStatus[] = models.map((m) => status(m, (gen.limitsByModel[m] ?? gen.limits).rpd));
   const cache = cacheStoreFor(db);
   const usage = usageRecorderFor(db);
   const embedLimiter = new RateLimiter({ limits: emb.limits, clock, sleep, usedToday: embeddingQuota.used });

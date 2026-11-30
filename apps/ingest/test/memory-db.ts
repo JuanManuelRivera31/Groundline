@@ -91,6 +91,12 @@ export class MemoryDb implements Db {
       this.usage.filter((u) => u.ts >= since && u.model === model).reduce((sum, u) => sum + u.requests, 0),
     );
   }
+  async sumApiRequestsByModelSince(since: Date, models: readonly string[]): Promise<Map<string, number>> {
+    const totals = new Map<string, number>();
+    for (const m of models) totals.set(m, await this.sumApiRequestsSince(since, m));
+    return totals;
+  }
+
 
   startIngestRun(run: IngestRunStart): Promise<number> {
     const id = this.#nextId++;
