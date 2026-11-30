@@ -35,12 +35,16 @@ export default defineConfig(
       'packages/evals/src/runtime-io.ts',
       'packages/evals/src/answer-runtime.ts',
       'apps/api/src/**/*.ts',
+      // Browser code (S4b): the widget, the panel and the demo page.
+      'apps/widget/src/**/*.ts',
+      'apps/admin/src/**/*.ts',
+      'apps/site/src/**/*.ts',
     ],
     ignores: ['apps/api/src/node/**'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['node:*'], message: 'Runtime-agnostic code (Node + Workers): no Node APIs.' }] },
+        { patterns: [{ group: ['node:*'], message: 'Runtime-agnostic or browser code: no Node APIs.' }] },
       ],
       'no-restricted-globals': ['error', 'process', 'Buffer', '__dirname', '__filename', 'require'],
     },

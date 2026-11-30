@@ -1,0 +1,16 @@
+{
+  "name": "@groundline/widget",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Embeddable support chat: one script tag, a web component in shadow DOM, no UI framework.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./render": "./src/render.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json --noEmit"
+  }
+}
