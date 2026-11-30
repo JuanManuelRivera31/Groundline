@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { childEnv, planWithDb } from '../lib/with-db.ts';
+import { scrubOutput, wranglerEnv } from '../lib/wrangler-env.ts';
 import { missingGenerated, secretsPayload, withSecrets } from '../lib/worker-secrets.ts';
 
 const KEY32 = 'k'.repeat(32);
@@ -58,5 +59,29 @@ describe('worker-secrets', () => {
     }
     expect(message).toBe('IP_HASH_SECRET must be at least 32 characters.');
     expect(message).not.toContain('short-secret-value');
+  });
+});
+
+describe('worker-secrets DATABASE_URL', () => {
+  it('maps another variable to the DATABASE_URL secret and validates its scheme without echoing it', () => {
+    const env = { GEMINI_API_KEY: 'g', IP_HASH_SECRET: KEY32, ADMIN_TOKEN: KEY32, NEON_DATABASE_URL: 'postgresql://u:secret@ep-x.neon.tech/db' };
+    const { json, names } = secretsPayload(env, 'NEON_DATABASE_URL');
+    expect(names).toContain('DATABASE_URL');
+    expect((JSON.parse(json) as Record<string, string>).DATABASE_URL).toBe(env.NEON_DATABASE_URL);
+    expect(() => secretsPayload({ ...env, NEON_DATABASE_URL: 'mysql://u:secret@h/db' }, 'NEON_DATABASE_URL')).toThrow('NEON_DATABASE_URL must be a postgres:// or postgresql:// URL.');
+    expect(secretsPayload(env).names).not.toContain('DATABASE_URL');
+  });
+});
+
+describe('wrangler-env', () => {
+  it('passes only the Cloudflare credentials from .env, never other secrets', () => {
+    const env = wranglerEnv({ PATH: '/bin' }, { CLOUDFLARE_API_TOKEN: ' tok ', CLOUDFLARE_ACCOUNT_ID: 'acc', GEMINI_API_KEY: 'g', NEON_DATABASE_URL: 'postgres://x' });
+    expect(env).toEqual({ PATH: '/bin', WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_API_TOKEN: 'tok', CLOUDFLARE_ACCOUNT_ID: 'acc' });
+    expect(() => wranglerEnv({}, { CLOUDFLARE_API_TOKEN: 'tok' })).toThrow('CLOUDFLARE_ACCOUNT_ID is missing in .env.');
+  });
+
+  it('scrubs the credential values and e-mail addresses from output', () => {
+    const out = scrubOutput('token abcdefgh1234 for account 0123456789abcdef, owner someone@example.com', ['abcdefgh1234', '0123456789abcdef']);
+    expect(out).toBe('token *** for account ***, owner <email>');
   });
 });

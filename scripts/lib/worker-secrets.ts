@@ -31,8 +31,12 @@ export function withSecrets(envText: string, values: Readonly<Record<string, str
   return out;
 }
 
-/** The JSON that `wrangler secret bulk` reads from stdin. Throws (naming only keys) when invalid. */
-export function secretsPayload(env: Readonly<Record<string, string | undefined>>): { json: string; names: string[] } {
+/**
+ * The JSON that `wrangler secret bulk` reads from stdin. Throws (naming only keys) when invalid.
+ * `databaseUrlFrom` names the .env variable whose value becomes the DATABASE_URL secret
+ * (e.g. NEON_DATABASE_URL for DB_DRIVER=neon-http).
+ */
+export function secretsPayload(env: Readonly<Record<string, string | undefined>>, databaseUrlFrom?: string): { json: string; names: string[] } {
   const secrets: Record<string, string> = {};
   for (const name of REQUIRED_SECRETS) {
     const v = value(env, name);
@@ -44,6 +48,11 @@ export function secretsPayload(env: Readonly<Record<string, string | undefined>>
   for (const name of OPTIONAL_SECRETS) {
     const v = value(env, name);
     if (v !== '') secrets[name] = v;
+  }
+  if (databaseUrlFrom !== undefined) {
+    const url = value(env, databaseUrlFrom);
+    if (!/^postgres(ql)?:\/\//.test(url)) throw new Error(`${databaseUrlFrom} must be a postgres:// or postgresql:// URL.`);
+    secrets.DATABASE_URL = url;
   }
   return { json: JSON.stringify(secrets), names: Object.keys(secrets) };
 }
