@@ -38,7 +38,8 @@
     "dev:worker": "pnpm --dir apps/api exec wrangler dev --local --var DB_DRIVER:pg --var DATABASE_URL:postgres://groundline:groundline@127.0.0.1:54329/groundline",
     "worker:secrets": "node scripts/worker-secrets.ts",
     "wrangler": "node scripts/wrangler.ts",
-    "smoke:api": "node scripts/smoke-api.ts"
+    "smoke:api": "node scripts/smoke-api.ts",
+    "sample:build": "node scripts/build-sample-dashboard.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

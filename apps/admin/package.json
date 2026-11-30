@@ -1,0 +1,15 @@
+{
+  "name": "@groundline/admin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Admin panel (/admin) and the public sample dashboard (/sample-dashboard): same UI, two data sources.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@groundline/widget": "workspace:*"
+  }
+}
