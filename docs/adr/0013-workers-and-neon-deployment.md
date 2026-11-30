@@ -28,6 +28,7 @@ The demo must cost $0 and need no card (CLAUDE.md rule 1).
   - `[observability] enabled = false` (see "Monitoring");
   - only non-secret `[vars]`, including `DB_DRIVER = "neon-http"`.
 - **Public URL.** The demo answers at `https://groundline-api.<account subdomain>.workers.dev`.
+  - *Amended by ADR-0014 (2026-11-30):* the Worker is renamed `groundline`. It also serves the demo page, the widget and the panel as static assets, at `https://groundline.<account subdomain>.workers.dev`.
 
 ### Database: Neon over its HTTP endpoint (amends ADR-0002)
 - **Adapter.** The Worker uses **`NeonHttpDb`** (`@neondatabase/serverless` 1.2.1, HTTP mode) over the `DATABASE_URL` secret, which is Neon's direct connection string. Every statement, and every `batch()` transaction, is one `fetch`.

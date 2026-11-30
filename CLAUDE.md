@@ -27,7 +27,10 @@ Groundline is a reusable AI support-agent kit. It answers customer questions **o
 | `pnpm db:up` / `pnpm db:down` | Start/stop local Postgres + pgvector (Docker, port `PG_PORT`, default 54329) |
 | `pnpm db:migrate` | Apply pending SQL migrations (idempotent) |
 | `pnpm dev:api` | Demo API on Node (`127.0.0.1:API_PORT`, default 8787) over the Docker Postgres; live engine, all protections (ADR-0012) |
-| `pnpm build:worker` | Bundle the Workers entry with `wrangler deploy --dry-run` into `data/worker-build/` (no account, no deploy) |
+| `pnpm build:site` | Bundle `widget.js`, `site.js` and `panel.js` (esbuild) and copy the pages into `apps/site/dist` (the Worker's static assets); prints sizes, fails if `widget.js` > 30 KB gzip |
+| `pnpm sample:build` | Write `apps/admin/public/sample-data.json` for `/sample-dashboard` from the dev v4 answer runs (never test runs) |
+| `pnpm screenshots --url <base> [--live]` | Headless-Chrome captures (desktop and mobile) of the page, every widget state and the sample dashboard into `docs/screenshots/`; `--live` asks at most 5 real questions, the rest are replays or labelled fixtures |
+| `pnpm build:worker` | `build:site`, then bundle the Workers entry with `wrangler deploy --dry-run` into `data/worker-build/` (no account, no deploy) |
 | `pnpm dev:worker` | Run the Worker in local workerd (`wrangler dev --local`, `DB_DRIVER=pg` on the Docker DB); pass `--var` for secrets, never commit them |
 | `pnpm wrangler <args>` | Wrangler for `apps/api` with `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` from `.env` (no `wrangler login`); output scrubbed |
 | `pnpm worker:secrets [--database-url-from NEON_DATABASE_URL] [--check]` | Upload Worker secrets from `.env` via `wrangler secret bulk` on stdin; generates `IP_HASH_SECRET` / `ADMIN_TOKEN` in `.env` when missing |
@@ -69,6 +72,12 @@ apps/ingest       Node-only CLIs: ingest, search:debug, db:migrate, chunks:stats
 apps/api          Hono demo API: /v1/ask, /v1/handoff, /v1/health, /v1/admin/*. One app for Node
                   (src/node/server.ts) and Cloudflare Workers (src/worker.ts, wrangler.toml).
                   Everything outside src/node is Node-free (lint-enforced).
+apps/widget       <groundline-chat> web component (widget.js): client, safe Markdown renderer, one view per
+                  status, palette with WCAG checks. Browser code, no UI framework.
+apps/admin        Admin panel over a DataSource: ApiSource (/v1/admin/*, token in memory) or StaticSource
+                  (public/sample-data.json, generated). Same UI for /admin and /sample-dashboard.
+apps/site         Demo page, admin and sample pages, site.css/panel.css, _headers (CSP); build.ts → dist/,
+                  served as static assets of the same Worker (ADR-0014).
 evals/plausible   Frozen eval sets (CC BY-SA 4.0), MANIFEST.json, audit sample, topic map.
 evals/judge       Judge rubric (versioned) and the external-audit CSV example.
 evals/runs        Recorded eval runs. Retrieval runs carry no doc text; answer runs include cited
@@ -78,7 +87,7 @@ docs/reports      Session reports.
 data/             Gitignored: cloned corpora, eval work files.
 ```
 
-The demo API is deployed on Cloudflare Workers Free + Neon Free (S4c, ADR-0013). S4b adds `apps/widget` and `apps/admin`.
+The demo is one Worker, `groundline`, on Cloudflare Workers Free + Neon Free (S4c, ADR-0013). It serves the API and, since S4b, the demo page, widget and panel as static assets (ADR-0014, ADR-0015).
 
 ## Conventions
 

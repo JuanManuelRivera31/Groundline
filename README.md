@@ -44,6 +44,30 @@ curl -s -X POST localhost:8787/v1/ask -H 'content-type: application/json' \
 
 Demo protections: 3 questions per minute and 15 per day per IP (stored only as a daily-salted hash), at most 500 characters, a daily AI budget per model with an articles-only fallback, redaction of emails, phone numbers, card numbers and IP addresses before the model and before storage, no Gemini call from the EEA, Switzerland or the UK, and 30-day retention. See [ADR-0012](docs/adr/0012-demo-api-and-protections.md) and [ADR-0013](docs/adr/0013-workers-and-neon-deployment.md).
 
+## Demo page, widget and panel
+
+The same Worker serves the public face of the demo as static assets ([ADR-0014](docs/adr/0014-demo-site-as-worker-static-assets.md)). A request for an asset runs no Worker code.
+
+| Path | What it is |
+| --- | --- |
+| `/` | The demo page: frozen-test results, the inline chat with one suggested question per behavior, how it works, limitations |
+| `/widget.js` | The embeddable chat ([ADR-0015](docs/adr/0015-widget-web-component.md)): 8.0 KB gzip, no UI framework, shadow DOM |
+| `/admin/` | Private panel: conversations, hand-offs, documentation gaps, usage and availability. It asks for `ADMIN_TOKEN` and keeps it in tab memory only |
+| `/sample-dashboard/` | The same panel on sample data from the dev evaluation runs (`pnpm sample:build`) |
+
+To embed the widget on another site, add that site's origin to `CORS_ORIGINS` and use:
+
+```html
+<script src="https://groundline.<subdomain>.workers.dev/widget.js" data-api="https://groundline.<subdomain>.workers.dev" defer></script>
+```
+
+The widget's optional attributes:
+- `data-title`: the chat's title;
+- `data-support-url`: a contact link for when the assistant cannot be reached;
+- `data-demo`: the demo's hand-off wording.
+
+`<groundline-chat inline>` places an always-open chat in the page instead of the floating button.
+
 ## Deployment (Cloudflare Workers Free + Neon Free)
 
 The demo API runs on a `workers.dev` subdomain, with the Worker placed in AWS us-east-1 next to the Neon database. It reaches Neon through Neon's HTTP endpoint. Every command reads its credentials from `.env` and prints none of them.
@@ -52,8 +76,9 @@ The demo API runs on a `workers.dev` subdomain, with the Worker placed in AWS us
 node scripts/with-db.ts NEON_DATABASE_URL db:migrate          # schema on Neon (direct connection)
 pnpm db:copy --to-env NEON_DATABASE_URL                       # embedded corpus from the local Postgres, no API calls
 pnpm worker:secrets --database-url-from NEON_DATABASE_URL     # Gemini key, IP-hash key, admin token, DATABASE_URL
+pnpm build:site                                               # demo page, widget.js, panel → apps/site/dist (static assets)
 pnpm wrangler deploy                                          # CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID from .env
-pnpm smoke:api checks --url https://groundline-api.<subdomain>.workers.dev
+pnpm smoke:api checks --url https://groundline.<subdomain>.workers.dev
 ```
 
 Measured on the Free plan, a question costs about 20 ms of CPU. The plan's limit is 10 ms per request, and so far Cloudflare has tolerated the overrun. ADR-0013 records this as a watched risk.
