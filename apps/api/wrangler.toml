@@ -1,21 +1,36 @@
 # Cloudflare Workers config for the Groundline demo API (ADR-0013).
-# S4a only bundles it locally (pnpm build:worker = wrangler deploy --dry-run).
-# Deployment, the Hyperdrive config and secrets come in S4c.
+# Deploy with `pnpm wrangler deploy` (credentials from .env: CLOUDFLARE_API_TOKEN,
+# CLOUDFLARE_ACCOUNT_ID); secrets with `pnpm worker:secrets`.
 name = "groundline-api"
 main = "src/worker.ts"
 # nodejs_compat is on by default from 2026-08-04, so no compatibility_flags are needed.
 compatibility_date = "2026-11-24"
 # No usage telemetry to Cloudflare from this project.
 send_metrics = false
+# Public only at https://groundline-api.<account subdomain>.workers.dev; no per-version preview URLs.
+workers_dev = true
+preview_urls = false
+
+# Run the fetch handler next to Neon (AWS us-east-1) instead of the visitor's nearest
+# location: each request makes several sequential queries, and Gemini is called from a
+# supported region (ADR-0013). Cron handlers are not affected by placement.
+[placement]
+region = "aws:us-east-1"
 
 # Daily retention (ADR-0012): delete conversations older than RETENTION_DAYS.
 [triggers]
 crons = ["0 3 * * *"]
 
-# Non-secret settings. Secrets (GEMINI_API_KEY, IP_HASH_SECRET, ADMIN_TOKEN,
-# HANDOFF_WEBHOOK_SECRET, DATABASE_URL when not using Hyperdrive) are set with
-# `wrangler secret put <NAME>`, never here.
+# Workers Logs stay off: invocation logs keep request metadata at Cloudflare for days.
+# They were on only while measuring CPU time in S4c. Monitoring uses the dashboard
+# metrics (errors, CPU time per execution), which store no request data (ADR-0013).
+[observability]
+enabled = false
+
+# Non-secret settings. Secrets (GEMINI_API_KEY, IP_HASH_SECRET, ADMIN_TOKEN, DATABASE_URL and
+# optionally HANDOFF_WEBHOOK_SECRET) are uploaded by `pnpm worker:secrets`, never here.
 [vars]
+DB_DRIVER = "neon-http"
 CORS_ORIGINS = ""
 DEMO_DAILY_GEN_CAP = "150"
 RATE_LIMIT_PER_MINUTE = "3"
@@ -23,8 +38,10 @@ RATE_LIMIT_PER_DAY = "15"
 MAX_QUESTION_CHARS = "500"
 RETENTION_DAYS = "30"
 
-# S4c: create with caching disabled, so quota and rate-limit counts are never stale:
-#   wrangler hyperdrive create groundline-neon --connection-string="<direct Neon URL, sslmode=require>" --caching-disabled
+# Database: Neon (AWS us-east-1) over its HTTP SQL endpoint (NeonHttpDb), with the
+# DATABASE_URL secret (pnpm worker:secrets --database-url-from NEON_DATABASE_URL).
+# pg + Hyperdrive measured above the Free plan's 10 ms CPU per request (ADR-0013).
+# To use pg instead, set DB_DRIVER = "pg" and bind Hyperdrive (created with --caching-disabled):
 # [[hyperdrive]]
 # binding = "HYPERDRIVE"
 # id = "<hyperdrive config id>"
