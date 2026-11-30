@@ -44,9 +44,23 @@ curl -s -X POST localhost:8787/v1/ask -H 'content-type: application/json' \
 
 Demo protections: 3 questions per minute and 15 per day per IP (stored only as a daily-salted hash), at most 500 characters, a daily AI budget per model with an articles-only fallback, redaction of emails, phone numbers, card numbers and IP addresses before the model and before storage, no Gemini call from the EEA, Switzerland or the UK, and 30-day retention. See [ADR-0012](docs/adr/0012-demo-api-and-protections.md) and [ADR-0013](docs/adr/0013-workers-and-neon-deployment.md).
 
+## Deployment (Cloudflare Workers Free + Neon Free)
+
+The demo API runs on a `workers.dev` subdomain, with the Worker placed in AWS us-east-1 next to the Neon database. It reaches Neon through Neon's HTTP endpoint. Every command reads its credentials from `.env` and prints none of them.
+
+```sh
+node scripts/with-db.ts NEON_DATABASE_URL db:migrate          # schema on Neon (direct connection)
+pnpm db:copy --to-env NEON_DATABASE_URL                       # embedded corpus from the local Postgres, no API calls
+pnpm worker:secrets --database-url-from NEON_DATABASE_URL     # Gemini key, IP-hash key, admin token, DATABASE_URL
+pnpm wrangler deploy                                          # CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID from .env
+pnpm smoke:api checks --url https://groundline-api.<subdomain>.workers.dev
+```
+
+Measured on the Free plan, a question costs about 20 ms of CPU. The plan's limit is 10 ms per request, and so far Cloudflare has tolerated the overrun. ADR-0013 records this as a watched risk.
+
 ## Privacy
 
-The Gemini free tier may use submitted content to improve Google's products. Only public documentation is embedded. Customer questions are redacted (emails, phone numbers, card-shaped numbers, IP addresses) before they reach the model or the database, IP addresses are never stored, and conversations are deleted after 30 days. Redaction is pattern-based, so the demo still tells visitors not to share personal data.
+The Gemini free tier may use submitted content to improve Google's products. Only public documentation is embedded. Customer questions are redacted (emails, phone numbers, card-shaped numbers, IP addresses) before they reach the model or the database, IP addresses are never stored, and conversations are deleted after 30 days. Redaction is pattern-based, so the demo still tells visitors not to share personal data. Cloudflare Workers Logs stay off, because they would keep request metadata at Cloudflare for days. They were on only during the S4c CPU measurement, and those logs expire on their own. Monitoring uses the dashboard's aggregate metrics.
 
 ## Architecture
 

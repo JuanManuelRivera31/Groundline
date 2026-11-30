@@ -22,13 +22,18 @@ Groundline is a reusable AI support-agent kit. It answers customer questions **o
 | `pnpm lint` | ESLint (type-aware) |
 | `pnpm typecheck` | `tsc --noEmit` for root and every package |
 | `pnpm test` | Vitest unit tests (offline); skips the Postgres-backed files |
-| `pnpm test:db` | Postgres-backed tests (`ClientDb`, `PgDb`, API) on the local Docker DB, each in a temporary schema |
+| `pnpm test:db` | Postgres-backed tests (`ClientDb`, `PgDb`, `NeonHttpDb` through a fake HTTP endpoint, `db:copy`, API) on the local Docker DB, each in a temporary schema |
 | `pnpm build` | Emit `dist/` for libraries, typecheck apps |
 | `pnpm db:up` / `pnpm db:down` | Start/stop local Postgres + pgvector (Docker, port `PG_PORT`, default 54329) |
 | `pnpm db:migrate` | Apply pending SQL migrations (idempotent) |
 | `pnpm dev:api` | Demo API on Node (`127.0.0.1:API_PORT`, default 8787) over the Docker Postgres; live engine, all protections (ADR-0012) |
 | `pnpm build:worker` | Bundle the Workers entry with `wrangler deploy --dry-run` into `data/worker-build/` (no account, no deploy) |
-| `pnpm dev:worker` | Run the Worker in local workerd (`wrangler dev --local`); pass `--var` for secrets, never commit them |
+| `pnpm dev:worker` | Run the Worker in local workerd (`wrangler dev --local`, `DB_DRIVER=pg` on the Docker DB); pass `--var` for secrets, never commit them |
+| `pnpm wrangler <args>` | Wrangler for `apps/api` with `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` from `.env` (no `wrangler login`); output scrubbed |
+| `pnpm worker:secrets [--database-url-from NEON_DATABASE_URL] [--check]` | Upload Worker secrets from `.env` via `wrangler secret bulk` on stdin; generates `IP_HASH_SECRET` / `ADMIN_TOKEN` in `.env` when missing |
+| `node scripts/with-db.ts <ENV_NAME> <script> [args]` | Run a node package script (`db:migrate`, `search:debug`, ...) with `DATABASE_URL` taken from another `.env` variable, never printed |
+| `pnpm db:copy --to-env <ENV_NAME>` | Copy sources, documents, chunks and embedding_cache to an empty migrated database (no API calls); compares counts and md5 per table |
+| `pnpm smoke:api <checks\|probe\|ask\|burst\|handoff> --url <base>` | Manual checks against a deployed API (each `/v1/ask` counts against the per-IP limit) |
 | `pnpm ingest --source plausible [--dry-run]` | Clone the pinned corpus, chunk, embed (cache-first), upsert, delete stale rows |
 | `pnpm search:debug "<question>"` | Top 5 vector and top 5 full-text hits, shown separately |
 | `pnpm chunks:stats --source plausible` | Chunk quality report from the local checkout (no network) |
@@ -56,7 +61,8 @@ packages/core     Runtime-agnostic logic (Node + Workers): markdown/MDX cleaning
                   rate limiter, config, answer engine (prompts, schema, citation validation), list prices,
                   PII redaction (privacy/redact.ts). No node:* imports, no process/Buffer (lint-enforced).
 packages/db       SQL migrations, Db + ApiStore interfaces, shared SQL (PgQueries), Node adapter
-                  (PgDb, pool) and Workers adapter (ClientDb, one pg.Client per request).
+                  (PgDb, pool), corpus copy (db:copy) and Workers adapters: NeonHttpDb (Neon HTTP,
+                  the demo) and ClientDb (one pg.Client per request, via Hyperdrive or DATABASE_URL).
 packages/evals    Eval schema, set builder, retrieval and answer metrics, floor calibration, runners.
                   `@groundline/evals/runtime`: Node-free wiring of the answer engine (pnpm ask, API).
 apps/ingest       Node-only CLIs: ingest, search:debug, db:migrate, chunks:stats, corpus:export.
@@ -72,7 +78,7 @@ docs/reports      Session reports.
 data/             Gitignored: cloned corpora, eval work files.
 ```
 
-Later sessions add `apps/widget` and `apps/admin` (S4b) and the real deployment (S4c).
+The demo API is deployed on Cloudflare Workers Free + Neon Free (S4c, ADR-0013). S4b adds `apps/widget` and `apps/admin`.
 
 ## Conventions
 
