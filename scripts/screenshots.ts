@@ -171,14 +171,20 @@ async function widgetState(page: CdpPage, v: Viewport, name: string, chip: numbe
     await page.waitFor(`${CHAT}.shadowRoot.querySelector('.human [role=status]').textContent.length > 0`, 20_000);
   }
   await page.eval(`${CHAT}.scrollIntoView({ block: 'center' })`);
+  const target = v.mobile ? 'groundline-chat' : '#try .wrap';
+  await element(page, `widget-${name}-${v.name}`, target);
   if (opts.hoverSource) {
+    // A second capture with the pointer on the first source, showing its verbatim quote.
     const pt = await page.eval<{ x: number; y: number } | null>(
       `(() => { const a = ${CHAT}.shadowRoot.querySelector('.refs li a'); if (!a) return null; const b = a.getBoundingClientRect(); return { x: b.left + 12, y: b.top + b.height / 2 }; })()`,
     );
-    if (pt) await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
-    await new Promise((r) => setTimeout(r, 200));
+    if (pt) {
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+      await new Promise((r) => setTimeout(r, 200));
+      await element(page, `widget-${name}-quote-${v.name}`, target);
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+    }
   }
-  await element(page, `widget-${name}-${v.name}`, v.mobile ? 'groundline-chat' : '#try .wrap');
 }
 
 async function homePage(page: CdpPage, v: Viewport): Promise<number> {
