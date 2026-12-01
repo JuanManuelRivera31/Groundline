@@ -1,5 +1,5 @@
 import { askApi, requestHandoff } from './client.ts';
-import { externalLink, renderAnswer, shortUrl, type CitationTarget } from './render.ts';
+import { externalLink, renderAnswer, renderInline, shortUrl, type CitationTarget } from './render.ts';
 import { WIDGET_CSS } from './styles.ts';
 import type { FetchLike } from './types.ts';
 import { DEMO_HANDOFF_NOTE, DISCLAIMER, HANDOFF_FAILED, NOTHING_RECORDED, viewFor, type TurnView } from './view.ts';
@@ -314,7 +314,12 @@ export class GroundlineChat extends HTMLElement {
         tip.id = `${this.uid}-t${n}-${s.n}`;
         tip.setAttribute('role', 'tooltip');
         tip.appendChild(el(doc, 'p', 'tip-h', 'Quoted from the source:'));
-        for (const q of s.quotes) tip.appendChild(el(doc, 'p', undefined, `“${clip(q, MAX_QUOTE_CHARS)}”`));
+        for (const q of s.quotes) {
+          // Quotes are verbatim Markdown from the docs: show bold and code, not their markers.
+          const p = el(doc, 'p');
+          renderInline(doc, p, `“${clip(q.replace(/```[a-z]*\n?/gi, ''), MAX_QUOTE_CHARS)}”`, new Map());
+          tip.appendChild(p);
+        }
         link.setAttribute('aria-describedby', tip.id);
         li.appendChild(tip);
       }

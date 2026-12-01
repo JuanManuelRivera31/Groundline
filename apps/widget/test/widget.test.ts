@@ -60,6 +60,9 @@ describe('<groundline-chat> states', () => {
     const tip = root.getElementById(tipId);
     expect(tip?.getAttribute('role')).toBe('tooltip');
     expect(tip?.textContent).toContain('autoCapturePageviews');
+    // Markdown in the verbatim quote is rendered, not shown as markers.
+    expect(tip?.querySelector('code')?.textContent).toBe('autoCapturePageviews');
+    expect(tip?.textContent).not.toContain('`');
     expect(humanButton(turn)).toBeNull();
   });
 
