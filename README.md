@@ -2,7 +2,7 @@
 
 A reusable AI support-agent kit. It answers customer questions **only** from a company's documentation, cites the source of every claim, says "I don't know" and offers a human hand-off when the evidence is not enough, and ships with a measured accuracy report. Each client gets their own deployment.
 
-> Status: the answer engine is measured on a frozen test set ([accuracy report](evals/plausible/REPORT.md)). Session S4a added the demo API with its protections; the widget, admin panel and deployment come next.
+> **Live demo:** https://groundline.thegroundline.workers.dev ([sample dashboard](https://groundline.thegroundline.workers.dev/sample-dashboard/)). The answer engine is measured on a frozen test set ([accuracy report](evals/plausible/REPORT.md)). The demo API, the widget, the demo page and the admin panel run on Cloudflare Workers Free and Neon Free. Screenshots are in [`docs/screenshots`](docs/screenshots).
 
 ## Requirements
 
