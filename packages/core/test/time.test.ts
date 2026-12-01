@@ -34,7 +34,8 @@ describe('pacificDayStart', () => {
       if (pacificDayStart(ms) !== referenceDayStart(ms)) mismatches.push(new Date(ms).toISOString());
     }
     expect(mismatches).toEqual([]);
-  });
+    // ~470,000 Intl reference calls: about 4 s alone, more inside the parallel suite.
+  }, 30_000);
 
   it('matches every 5 minutes around each DST switch and at the exact switch instants', () => {
     const mismatches: string[] = [];
