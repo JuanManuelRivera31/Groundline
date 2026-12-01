@@ -41,7 +41,7 @@ enabled = false
 DB_DRIVER = "neon-http"
 # The demo page's own origin. Browsers send Origin on same-origin POSTs, so the page's
 # /v1/ask and /v1/handoff calls need it. Add a client's site origin to embed the widget there.
-CORS_ORIGINS = ""
+CORS_ORIGINS = "https://groundline.thegroundline.workers.dev"
 DEMO_DAILY_GEN_CAP = "150"
 RATE_LIMIT_PER_MINUTE = "3"
 RATE_LIMIT_PER_DAY = "15"
