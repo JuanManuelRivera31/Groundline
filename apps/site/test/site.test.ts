@@ -164,7 +164,9 @@ describe('demo page content', () => {
   });
 
   it('says who builds it, with the approved text and three links', () => {
-    expect(text).toContain('Built by Juan Manuel Rivera — full-stack developer (TypeScript, Node.js, PostgreSQL), working in UTC-5 with full overlap with US business hours.');
+    expect(text).toContain('Full-stack developer (TypeScript, Node.js, PostgreSQL) · UTC-5, full overlap with US business hours.');
+    // The name is the card's heading only, not repeated in the line below it.
+    expect(text.match(/Juan Manuel Rivera/g)).toHaveLength(1);
     expect([...doc.querySelectorAll('#about .links a')].map((a) => a.getAttribute('href'))).toEqual([LINKEDIN, UPWORK, 'https://github.com/JuanManuelRivera31']);
   });
 
