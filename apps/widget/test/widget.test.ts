@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mount } from '../src/index.ts';
 import { SYSTEM_FONT, SYSTEM_MONO, WIDGET_CSS } from '../src/styles.ts';
+import { DARK_PALETTE } from '../src/tokens.ts';
 import { CLIENT_FAILURE_TEXT, DEMO_HANDOFF_NOTE, DISCLAIMER, EXAMPLE_LABEL, HANDOFF_FAILED, LABELS, NOTHING_RECORDED } from '../src/view.ts';
 import { defineGroundlineChat, GroundlineChat, MAX_QUESTION_CHARS, TAG } from '../src/widget.ts';
 import { BODIES, CF_1102_HTML, CONVERSATION_ID, fakeFetch, json, type Call } from './fixtures.ts';
@@ -338,6 +339,12 @@ describe('theme variables', () => {
     expect(WIDGET_CSS).toContain(`font:15px/1.5 var(--gl-font,${SYSTEM_FONT})`);
     expect(WIDGET_CSS).toContain(`var(--gl-font-mono,${SYSTEM_MONO})`);
     expect(WIDGET_CSS).not.toMatch(/--gl-font(-mono)?\s*:/);
+  });
+
+  it('switches to the dark palette with data-theme="dark"', () => {
+    const dark = /:host\(\[data-theme="dark"\]\)\{([^}]*)\}/.exec(WIDGET_CSS)?.[1] ?? '';
+    for (const [k, v] of Object.entries(DARK_PALETTE)) expect(dark).toContain(`--gl-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}:${v};`);
+    expect(dark).toContain('color-scheme:dark');
   });
 
   it('draws the focus ring with the accent, so overriding --gl-accent moves it too', () => {

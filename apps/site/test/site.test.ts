@@ -118,6 +118,7 @@ describe('demo page content', () => {
     const chat = doc.querySelector('groundline-chat');
     expect(chat?.hasAttribute('inline')).toBe(true);
     expect(chat?.hasAttribute('data-demo')).toBe(true);
+    expect(chat?.getAttribute('data-theme')).toBe('dark');
   });
 
   it('shows the three layers as steps, with the redaction detail, and the Under load card', () => {

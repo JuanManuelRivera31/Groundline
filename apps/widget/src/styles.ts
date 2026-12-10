@@ -1,8 +1,9 @@
-import { PALETTE } from './tokens.ts';
+import { DARK_PALETTE, PALETTE } from './tokens.ts';
 
-const vars = Object.entries(PALETTE)
-  .map(([k, v]) => `--gl-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}:${v};`)
-  .join('');
+const varsOf = (palette: Readonly<Record<string, string>>): string =>
+  Object.entries(palette)
+    .map(([k, v]) => `--gl-${k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}:${v};`)
+    .join('');
 
 /** Fonts when the host page sets none (ADR-0015 amendment: theme variables). */
 export const SYSTEM_FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
@@ -15,9 +16,11 @@ export const SYSTEM_MONO = 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace
  *   (`all:initial` does not reset custom properties); otherwise the system fonts are used;
  * - --gl-accent (with --gl-accent-ink and --gl-accent-soft): links, buttons and the focus ring;
  * - --gl-height: the inline panel's height.
+ * `data-theme="dark"` switches to the verified dark palette, for dark host pages.
  */
 export const WIDGET_CSS = `
-:host{${vars}all:initial;display:block;font:15px/1.5 var(--gl-font,${SYSTEM_FONT});color:var(--gl-ink);-webkit-font-smoothing:antialiased}
+:host{${varsOf(PALETTE)}all:initial;display:block;font:15px/1.5 var(--gl-font,${SYSTEM_FONT});color:var(--gl-ink);-webkit-font-smoothing:antialiased}
+:host([data-theme="dark"]){${varsOf(DARK_PALETTE)}color-scheme:dark}
 :host([hidden]){display:none}
 *,*::before,*::after{box-sizing:border-box}
 :focus-visible{outline:2px solid var(--gl-accent);outline-offset:2px}

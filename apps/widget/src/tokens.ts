@@ -1,7 +1,8 @@
 /**
- * Widget palette. test/contrast.test.ts checks every text pair against WCAG AA
- * (4.5:1) and every border or focus ring against 3:1. A deployment can override
- * the CSS custom properties; the defaults are the ones that are verified.
+ * Widget palettes: light by default, dark with `data-theme="dark"` on the element.
+ * test/contrast.test.ts checks every text pair of both against WCAG AA (4.5:1) and
+ * every border or focus ring against 3:1. A deployment can override the CSS custom
+ * properties; the built-in palettes are the ones that are verified.
  */
 export const PALETTE = {
   ink: '#0c1512',
@@ -27,6 +28,30 @@ export const PALETTE = {
 } as const;
 
 export type PaletteKey = keyof typeof PALETTE;
+
+/** For dark host pages (the demo page uses it): same roles, light text on near-black green. */
+export const DARK_PALETTE: Readonly<Record<PaletteKey, string>> = {
+  ink: '#eef4f1',
+  muted: '#9db0a7',
+  paper: '#0c1612',
+  surface: '#13201b',
+  line: '#23342d',
+  control: '#6b8179',
+  accent: '#3fdc98',
+  accentInk: '#03130c',
+  accentSoft: '#15392a',
+  idkInk: '#f6b955',
+  idkBg: '#2e2410',
+  handoffInk: '#93bdf7',
+  handoffBg: '#142338',
+  declinedInk: '#cdb1ff',
+  declinedBg: '#251b38',
+  busyInk: '#ff9f8a',
+  busyBg: '#3a1913',
+  blockedInk: '#c5cfd4',
+  blockedBg: '#212a2f',
+  codeBg: '#08110d',
+};
 
 /** [foreground, background, minimum ratio, what it is] */
 export const CONTRAST_PAIRS: readonly (readonly [PaletteKey, PaletteKey, number, string])[] = [
