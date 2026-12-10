@@ -28,3 +28,23 @@ cited by each answer) and answers derived from it. They are licensed under
 CC BY-SA 4.0 with attribution to Plausible Analytics.
 
 Unofficial demo. Not affiliated with or endorsed by Plausible Analytics.
+
+Fonts
+-----
+apps/site/public/fonts/ contains Latin subsets (weights 400–700) of Geist and
+Geist Mono v1.9.2 from https://github.com/vercel/geist-font
+  Copyright (c) 2023 Vercel, in collaboration with basement.studio
+  Licensed under the SIL Open Font License, Version 1.1 (no Reserved Font Name);
+  the license is in apps/site/public/licenses/geist-OFL.txt and is served at
+  /licenses/geist-OFL.txt.
+
+Icons
+-----
+The demo page embeds icons from Lucide 1.89.0 (https://github.com/lucide-icons/lucide):
+arrow-right, arrow-up-right, circle-check, triangle-exclamation-point, scan-search,
+braces, quote, timer, check and minus.
+  Copyright (c) 2026 Lucide Icons and Contributors, ISC License.
+  arrow-right, arrow-up-right, check, minus and the warning triangle (formerly
+  alert-triangle) derive from Feather,
+  Copyright (c) 2013-present Cole Bemis, MIT License.
+  Both notices are in apps/site/public/licenses/lucide.txt, served at /licenses/lucide.txt.
