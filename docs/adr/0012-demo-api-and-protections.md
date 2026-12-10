@@ -149,3 +149,22 @@ The public demo needs an HTTP API that anyone can call. It runs on the Gemini fr
 - PostgreSQL advisory locks (`pg_advisory_xact_lock`, held until the transaction ends, read 2026-11-26): https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS
 - Hono CORS and body-limit middleware (read 2026-11-26): https://hono.dev/docs/middleware/builtin/cors · https://hono.dev/docs/middleware/builtin/body-limit. The CORS page documents an `origin` callback but not what returning `null` does. A test confirms that no `Access-Control-Allow-Origin` header is sent then.
 - Slack incoming webhooks (a JSON body with `text`, read 2026-11-26): https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks
+
+## Amendment (2026-12-10, S4e): answer cache
+
+ADR-0017 adds an exact-question answer cache in front of the engine. The engine and every protection above are unchanged.
+
+- **Request order.** Origin, then the per-IP limit, then the regional block, then redaction, as before. Next comes the **cache lookup**, and only then the daily AI budget and the engine.
+  - A hit counts against the per-IP limit like any question.
+  - Blocked regions never get a cached answer.
+  - A hit is served even when the daily budget is spent, because it needs no Gemini call.
+- **Response.** `/v1/ask` gains `cached` (boolean) and `cached_at` (ISO date of the entry, or null).
+- **Conversations** gain `cached` (migration 0004). A hit has 0 generation requests, 0 tokens and a cost of 0. Its `answered_by` is the model that wrote the stored answer.
+- **Daily view.** It gains `cache: {hits, lookups, hit_rate}` and `cached_latency_ms`.
+  - Hits are not model-eligible, so availability still measures the live model chain.
+  - Hits are also left out of `latency_ms`.
+- **Admin.** `POST /v1/admin/cache/lookup {questions: [...]}` (1–20 questions) reports `cached`, `cached_at`, `expires_at` and `status` for each, using the same key as `/v1/ask`.
+  - It is read-only and needs the admin token.
+  - It makes no Gemini call and does not count against the per-IP limit.
+- **Refresh.** On `/v1/ask`, the header `x-groundline-cache-refresh: 1` together with the admin token skips the lookup and lets a cacheable new answer replace the entry. Without the token the header is ignored.
+- **Retention.** The daily cron also deletes entries older than `ANSWER_CACHE_TTL_DAYS`, which may not exceed `RETENTION_DAYS`. The demo sets 30.

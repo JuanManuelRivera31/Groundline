@@ -37,12 +37,15 @@ curl -s -X POST localhost:8787/v1/ask -H 'content-type: application/json' \
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /v1/ask {question, lang?}` | Grounded answer with `[n]` citations, sources, `handoff_offered` and a conversation id |
+| `POST /v1/ask {question, lang?}` | Grounded answer with `[n]` citations, sources, `handoff_offered`, a conversation id, and `cached`/`cached_at` when it came from the answer cache |
 | `POST /v1/handoff {conversation_id, note?}` | Records a hand-off case without asking for personal data; optional webhook in real deployments |
 | `GET /v1/health` | Liveness and database check |
-| `GET /v1/admin/{conversations,handoffs,gaps,daily}` | Read-only admin views (`Authorization: Bearer ADMIN_TOKEN`) |
+| `GET /v1/admin/{conversations,handoffs,gaps,daily}` | Read-only admin views (`Authorization: Bearer ADMIN_TOKEN`); `daily` includes the cache hit rate |
+| `POST /v1/admin/cache/lookup {questions}` | Which questions have a fresh cached answer (read-only, admin token) |
 
 Demo protections: 3 questions per minute and 15 per day per IP (stored only as a daily-salted hash), at most 500 characters, a daily AI budget per model with an articles-only fallback, redaction of emails, phone numbers, card numbers and IP addresses before the model and before storage, no Gemini call from the EEA, Switzerland or the UK, and 30-day retention. See [ADR-0012](docs/adr/0012-demo-api-and-protections.md) and [ADR-0013](docs/adr/0013-workers-and-neon-deployment.md).
+
+Answer cache ([ADR-0017](docs/adr/0017-answer-cache.md)): a repeated question, the same after redaction and normalization, gets the stored answer with no Gemini call. The widget shows "Cached answer from <date>" on such answers. An answer is stored only when it is a valid engine outcome written by the primary model (or by no model, below the floor), for a question with no redacted personal data. The key changes with the prompt, the embedding model, the floor, retrieval, the model chain and the corpus commit. Entries live `ANSWER_CACHE_TTL_DAYS`: 7 by default, 30 in the demo, never above the retention.
 
 ## Demo page, widget and panel
 
@@ -89,7 +92,11 @@ pnpm worker:secrets --database-url-from NEON_DATABASE_URL     # Gemini key, IP-h
 pnpm build:site                                               # demo page, widget.js, panel → apps/site/dist (static assets; fails over budget)
 pnpm wrangler deploy                                          # CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID from .env
 pnpm smoke:api checks --url https://groundline.<subdomain>.workers.dev
+pnpm cache:warm --url https://groundline.<subdomain>.workers.dev       # the page's chips into the answer cache (at most 6 questions)
+pnpm smoke:api cached --url https://groundline.<subdomain>.workers.dev # the cached chips come back cached, with no Gemini call
 ```
+
+Cached chips expire 30 days after the warm-up. Run `pnpm cache:warm --url … --refresh` in the last 7 days before they expire.
 
 Measured on the Free plan, a question costs about 20 ms of CPU. The plan's limit is 10 ms per request, and so far Cloudflare has tolerated the overrun. ADR-0013 records this as a watched risk.
 

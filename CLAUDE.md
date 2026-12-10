@@ -13,6 +13,7 @@ Groundline is a reusable AI support-agent kit. It answers customer questions **o
 7. **One short ADR per architecture decision**, in `docs/adr/`.
 8. **Verify, don't recall.** Check versions, model names and APIs against official docs, and cite the URL in the ADR.
 9. **Frozen test set.** Never read, print or use evals/plausible/test.jsonl to tune anything. Only the final run command reads it, with explicit owner approval.
+10. **Checkpoints.** When the owner asks to stop at a checkpoint, stop and wait. A deploy after a checkpoint needs the owner's explicit go-ahead.
 
 ## Commands
 
@@ -38,7 +39,8 @@ Groundline is a reusable AI support-agent kit. It answers customer questions **o
 | `pnpm worker:secrets [--database-url-from NEON_DATABASE_URL] [--check]` | Upload Worker secrets from `.env` via `wrangler secret bulk` on stdin; generates `IP_HASH_SECRET` / `ADMIN_TOKEN` in `.env` when missing |
 | `node scripts/with-db.ts <ENV_NAME> <script> [args]` | Run a node package script (`db:migrate`, `search:debug`, ...) with `DATABASE_URL` taken from another `.env` variable, never printed |
 | `pnpm db:copy --to-env <ENV_NAME>` | Copy sources, documents, chunks and embedding_cache to an empty migrated database (no API calls); compares counts and md5 per table |
-| `pnpm smoke:api <checks\|probe\|ask\|burst\|handoff> --url <base>` | Manual checks against a deployed API (each `/v1/ask` counts against the per-IP limit) |
+| `pnpm smoke:api <checks\|probe\|ask\|burst\|handoff\|cached> --url <base>` | Manual checks against a deployed API (each `/v1/ask` counts against the per-IP limit); `cached` asks only the chips the cache lookup reports as cached and passes when each returns `cached: true` with no new Gemini call (ADR-0017) |
+| `pnpm cache:warm --url <base> [--dry-run] [--refresh [--refresh-days 7]]` | Pre-warm the answer cache with the page's chips (ADR-0017): asks only uncached chips, at most 6, 22 s apart; a fallback answer is reported as "not cached (fallback)", a failure stops the run, nothing is retried. `--refresh` re-asks, with the admin token, chips expiring within N days. Report in `data/cache-warm/` |
 | `pnpm ingest --source plausible [--dry-run]` | Clone the pinned corpus, chunk, embed (cache-first), upsert, delete stale rows |
 | `pnpm search:debug "<question>"` | Top 5 vector and top 5 full-text hits, shown separately |
 | `pnpm chunks:stats --source plausible` | Chunk quality report from the local checkout (no network) |
@@ -72,7 +74,8 @@ packages/evals    Eval schema, set builder, retrieval and answer metrics, floor 
                   `@groundline/evals/runtime`: Node-free wiring of the answer engine (pnpm ask, API).
 apps/ingest       Node-only CLIs: ingest, search:debug, db:migrate, chunks:stats, corpus:export.
 apps/api          Hono demo API: /v1/ask, /v1/handoff, /v1/health, /v1/admin/*. One app for Node
-                  (src/node/server.ts) and Cloudflare Workers (src/worker.ts, wrangler.toml).
+                  (src/node/server.ts) and Cloudflare Workers (src/worker.ts, wrangler.toml). Exact-question
+                  answer cache in front of the engine (src/answer-cache.ts, table answer_cache, ADR-0017).
                   Everything outside src/node is Node-free (lint-enforced).
 apps/widget       <groundline-chat> web component (widget.js): client, safe Markdown renderer, one view per
                   status, palette with WCAG checks, theme variables (--gl-font, --gl-accent), a dark palette

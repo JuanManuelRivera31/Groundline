@@ -102,3 +102,16 @@ The status mapping is a pure function (`viewFor`), tested for every case:
   - It is ignored once the visitor has asked something.
   - Real answers are still numbered from "Answer 1".
 - **Restyle.** Radii are now 12–16 px, borders 1 px, shadows softer, and the green is new. No text or behaviour changed. `widget.js` is 8.5 KB gzip.
+
+## Amendment (2026-12-10, S4e): amber "busy" and the cached label
+
+- **"Our assistant is busy" is amber, not red.** It is a temporary state, not an error.
+  - `busyInk`/`busyBg` now take the palette's amber status colour, the same as "I don't know", in both palettes: light `#7a4800` on `#fdf3e1`, dark `#f6b955` on `#2e2410`.
+  - "Please slow down" and the over-limit character counter share these tokens, so they are amber too.
+  - The contrast test gains `busyInk` on `paper` for that counter.
+  - The keys stay, so a deployment can still override `--gl-busy-ink` and `--gl-busy-bg`.
+- **"Cached answer from <date>"** (ADR-0017).
+  - When `/v1/ask` returns `cached: true` with a valid `cached_at`, the turn ends with a muted line, for example "Cached answer from Dec 10, 2026". It comes after the sources and articles, before "Talk to a human".
+  - The date is in the visitor's time zone, in a `<time datetime>` element.
+  - The recorded example never shows it, and neither do statuses the API never caches.
+  - Older API bodies without the fields parse as `cached: false`.
