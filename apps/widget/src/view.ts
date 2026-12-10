@@ -14,6 +14,8 @@ export interface TurnView {
   readonly offerHuman: boolean;
   /** Needed to record a hand-off; null when the API never answered. */
   readonly conversationId: string | null;
+  /** ISO date of a cached answer (ADR-0017), shown as "Cached answer from <date>"; null otherwise. */
+  readonly cachedAt: string | null;
 }
 
 export const LABELS = {
@@ -24,6 +26,15 @@ export const LABELS = {
   blocked: 'Not available in your region',
   limited: 'Please slow down',
 } as const;
+
+export const CACHED_LABEL = 'Cached answer from';
+
+const CACHED_DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+/** "Dec 10, 2026", in the visitor's time zone. */
+export function cachedDate(iso: string): string {
+  return CACHED_DATE.format(new Date(iso));
+}
 
 export const CLIENT_FAILURE_TEXT = "We couldn't get an answer right now. Please try again in a moment, or talk to a person from the support team.";
 
@@ -39,17 +50,17 @@ export function withoutArticleLines(text: string): string {
 /** Maps every possible outcome of a question to what the visitor sees. */
 export function viewFor(outcome: AskOutcome): TurnView {
   if (outcome.kind === 'failure') {
-    return { tone: 'busy', label: LABELS.busy, text: CLIENT_FAILURE_TEXT, sources: [], articles: [], offerHuman: true, conversationId: null };
+    return { tone: 'busy', label: LABELS.busy, text: CLIENT_FAILURE_TEXT, sources: [], articles: [], offerHuman: true, conversationId: null, cachedAt: null };
   }
   if (outcome.kind === 'limited') {
     const wait = outcome.retryAfterSec !== null && outcome.retryAfterSec <= 120 ? ` You can ask again in about ${outcome.retryAfterSec} s.` : '';
-    return { tone: 'limited', label: LABELS.limited, text: outcome.message + wait, sources: [], articles: [], offerHuman: false, conversationId: null };
+    return { tone: 'limited', label: LABELS.limited, text: outcome.message + wait, sources: [], articles: [], offerHuman: false, conversationId: null, cachedAt: null };
   }
   if (outcome.kind === 'rejected') {
-    return { tone: 'rejected', label: null, text: outcome.message, sources: [], articles: [], offerHuman: false, conversationId: null };
+    return { tone: 'rejected', label: null, text: outcome.message, sources: [], articles: [], offerHuman: false, conversationId: null, cachedAt: null };
   }
   const b = outcome.body;
-  const base = { text: b.answer, sources: b.sources, articles: b.articles, conversationId: b.conversation_id };
+  const base = { text: b.answer, sources: b.sources, articles: b.articles, conversationId: b.conversation_id, cachedAt: b.cached ? b.cached_at : null };
   switch (b.status) {
     case 'answered':
       return { ...base, tone: 'answered', label: null, offerHuman: b.handoff_offered };
@@ -61,9 +72,10 @@ export function viewFor(outcome: AskOutcome): TurnView {
       return { ...base, tone: 'declined', label: LABELS.declined, offerHuman: b.handoff_offered };
     case 'unavailable':
     case 'articles_only':
-      return { ...base, text: withoutArticleLines(b.answer), tone: 'busy', label: LABELS.busy, offerHuman: true };
+      // Never cached by the API (ADR-0017); the label is not shown even if a body claims it.
+      return { ...base, text: withoutArticleLines(b.answer), tone: 'busy', label: LABELS.busy, offerHuman: true, cachedAt: null };
     case 'region_blocked':
-      return { ...base, tone: 'blocked', label: LABELS.blocked, sources: [], articles: [], offerHuman: false };
+      return { ...base, tone: 'blocked', label: LABELS.blocked, sources: [], articles: [], offerHuman: false, cachedAt: null };
   }
 }
 

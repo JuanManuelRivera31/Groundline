@@ -2,8 +2,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mount } from '../src/index.ts';
 import { SYSTEM_FONT, SYSTEM_MONO, WIDGET_CSS } from '../src/styles.ts';
-import { DARK_PALETTE } from '../src/tokens.ts';
-import { CLIENT_FAILURE_TEXT, DEMO_HANDOFF_NOTE, DISCLAIMER, EXAMPLE_LABEL, HANDOFF_FAILED, LABELS, NOTHING_RECORDED } from '../src/view.ts';
+import { DARK_PALETTE, PALETTE } from '../src/tokens.ts';
+import { CACHED_LABEL, cachedDate, CLIENT_FAILURE_TEXT, DEMO_HANDOFF_NOTE, DISCLAIMER, EXAMPLE_LABEL, HANDOFF_FAILED, LABELS, NOTHING_RECORDED } from '../src/view.ts';
 import { defineGroundlineChat, GroundlineChat, MAX_QUESTION_CHARS, TAG } from '../src/widget.ts';
 import { BODIES, CF_1102_HTML, CONVERSATION_ID, fakeFetch, json, type Call } from './fixtures.ts';
 
@@ -331,6 +331,67 @@ describe('showExample (a recorded exchange shown until the first question)', () 
     await el.ask('first');
     expect(el.showExample(QUESTION, BODIES.answered)).toBe(false);
     expect(root.querySelector('.example')).toBeNull();
+  });
+});
+
+describe('cached answers (ADR-0017)', () => {
+  // Noon UTC, so the calendar date is the same in every time zone from UTC-11 to UTC+11.
+  const AT = '2026-12-10T12:00:00.000Z';
+
+  it('labels a cached answer with its date, below the sources and above the hand-off button', async () => {
+    const { el, root } = chat({ inline: '' }, () => json({ ...BODIES.answered, handoff_offered: true, cached: true, cached_at: AT }));
+    await el.ask('How do I track pageviews manually?');
+    const turn = lastTurn(root);
+    const note = turn.querySelector('.cached');
+    expect(note?.textContent).toBe(`${CACHED_LABEL} ${cachedDate(AT)}`);
+    expect(cachedDate(AT)).toBe('Dec 10, 2026');
+    expect(note?.querySelector('time')?.getAttribute('datetime')).toBe(AT);
+    const order = [...turn.children].map((c) => c.className.split(' ')[0]);
+    expect(order.indexOf('cached')).toBeGreaterThan(order.indexOf('refs'));
+    expect(order.indexOf('cached')).toBeLessThan(order.indexOf('human'));
+  });
+
+  it.each(['insufficient', 'handoff', 'declined'] as const)('labels a cached %s answer too', async (status) => {
+    const { el, root } = chat({ inline: '' }, () => json({ ...BODIES[status], cached: true, cached_at: AT }));
+    await el.ask('q');
+    expect(lastTurn(root).querySelector('.cached')?.textContent).toBe(`${CACHED_LABEL} Dec 10, 2026`);
+  });
+
+  it('shows no label on a fresh answer, on a cached flag without a valid date, or on statuses that are never cached', async () => {
+    const { el, root } = chat(
+      { inline: '' },
+      () => json(BODIES.answered),
+      () => json({ ...BODIES.answered, cached: true, cached_at: 'not a date' }),
+      () => json({ ...BODIES.unavailable, cached: true, cached_at: AT }),
+    );
+    for (const q of ['a', 'b', 'c']) await el.ask(q);
+    expect(root.querySelectorAll('.cached')).toHaveLength(0);
+  });
+
+  it('never labels the recorded example', () => {
+    const { el, root } = chat({ inline: '' });
+    el.showExample('q', { ...BODIES.answered, cached: true, cached_at: AT });
+    expect(root.querySelector('.example article.turn')).not.toBeNull();
+    expect(root.querySelector('.cached')).toBeNull();
+  });
+});
+
+describe('busy is a temporary state: the amber status colour, not red', () => {
+  it('uses the amber of "I don\'t know" in both palettes, also for "Please slow down" and the over-limit counter', () => {
+    for (const palette of [PALETTE, DARK_PALETTE]) {
+      expect(palette.busyInk).toBe(palette.idkInk);
+      expect(palette.busyBg).toBe(palette.idkBg);
+    }
+    expect(WIDGET_CSS).toContain('.t-busy .label,.t-limited .label{color:var(--gl-busy-ink);background:var(--gl-busy-bg)}');
+    expect(WIDGET_CSS).toContain('.meta .over{color:var(--gl-busy-ink)');
+  });
+
+  it('renders the busy label for a failure', async () => {
+    const { el, root } = chat({ inline: '' }, () => json(BODIES.unavailable));
+    await el.ask('q');
+    const turn = lastTurn(root);
+    expect(turn.classList.contains('t-busy')).toBe(true);
+    expect(turn.querySelector('.label')?.textContent).toBe(LABELS.busy);
   });
 });
 

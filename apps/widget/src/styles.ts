@@ -72,6 +72,7 @@ a.cite:hover{text-decoration:underline}
 .tip .tip-h{font-weight:650}
 .refs li:hover .tip,.refs li:focus-within .tip{display:block}
 .refs.tips-off li .tip{display:none}
+.cached{margin:10px 0 0;font-size:12.5px;color:var(--gl-muted)}
 .human{margin-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .human button{min-height:38px;padding:8px 14px;border-radius:10px;border:1px solid var(--gl-accent);background:var(--gl-paper);color:var(--gl-accent);font-weight:600}
 .human button:hover:not(:disabled){background:var(--gl-accent-soft)}

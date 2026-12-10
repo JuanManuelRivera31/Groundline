@@ -22,4 +22,7 @@ export const EXAMPLE_RESPONSE: AskResponseBody = {
   articles: [],
   handoff_offered: false,
   lang: 'en',
+  // Recorded before the answer cache existed (S4e); the example never shows the cached label.
+  cached: false,
+  cached_at: null,
 };

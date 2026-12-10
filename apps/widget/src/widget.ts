@@ -2,7 +2,7 @@ import { askApi, requestHandoff } from './client.ts';
 import { externalLink, renderAnswer, renderInline, shortUrl, type CitationTarget } from './render.ts';
 import { WIDGET_CSS } from './styles.ts';
 import type { AskResponseBody, FetchLike } from './types.ts';
-import { DEMO_HANDOFF_NOTE, DISCLAIMER, EXAMPLE_LABEL, HANDOFF_FAILED, NOTHING_RECORDED, viewFor, type TurnView } from './view.ts';
+import { CACHED_LABEL, cachedDate, DEMO_HANDOFF_NOTE, DISCLAIMER, EXAMPLE_LABEL, HANDOFF_FAILED, NOTHING_RECORDED, viewFor, type TurnView } from './view.ts';
 
 export const TAG = 'groundline-chat';
 export const MAX_QUESTION_CHARS = 500;
@@ -229,7 +229,7 @@ export class GroundlineChat extends HTMLElement {
     box.appendChild(el(doc, 'p', 'example-label', label));
     box.appendChild(el(doc, 'p', 'q', question));
     const view = viewFor({ kind: 'response', body });
-    const turn = this.renderTurn({ ...view, offerHuman: false, conversationId: null }, 'Example answer');
+    const turn = this.renderTurn({ ...view, offerHuman: false, conversationId: null, cachedAt: null }, 'Example answer');
     box.appendChild(turn);
     // Inserted without a live announcement: it is page content, not a reply.
     this.log.setAttribute('aria-live', 'off');
@@ -327,8 +327,19 @@ export class GroundlineChat extends HTMLElement {
       refs.append(h, ul);
       turn.appendChild(refs);
     }
+    if (view.cachedAt !== null) turn.appendChild(this.renderCached(view.cachedAt));
     if (view.offerHuman) turn.appendChild(this.renderHuman(view));
     return turn;
+  }
+
+  /** "Cached answer from <date>": the answer was not generated for this question just now (ADR-0017). */
+  private renderCached(iso: string): HTMLElement {
+    const doc = this.ownerDocument;
+    const p = el(doc, 'p', 'cached', `${CACHED_LABEL} `);
+    const time = el(doc, 'time', undefined, cachedDate(iso));
+    time.setAttribute('datetime', iso);
+    p.appendChild(time);
+    return p;
   }
 
   private renderSources(view: TurnView, n: number): HTMLElement {

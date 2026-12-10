@@ -31,7 +31,7 @@ export function safeUrl(raw: unknown): string | null {
  */
 export function parseAskResponse(value: unknown): AskResponseBody | null {
   if (!isRecord(value)) return null;
-  const { conversation_id: id, status, answer, sources, articles, handoff_offered: handoff, lang } = value;
+  const { conversation_id: id, status, answer, sources, articles, handoff_offered: handoff, lang, cached: rawCached, cached_at: rawCachedAt } = value;
   if (!isString(id) || !isString(status) || !STATUS_SET.has(status) || !isString(answer)) return null;
   if (!Array.isArray(sources) || !Array.isArray(articles) || typeof handoff !== 'boolean') return null;
   const parsedSources: AskResponseBody['sources'][number][] = [];
@@ -55,7 +55,15 @@ export function parseAskResponse(value: unknown): AskResponseBody | null {
     articles: parsedArticles,
     handoff_offered: handoff,
     lang: isString(lang) ? lang : 'en',
+    ...cacheInfo(rawCached, rawCachedAt),
   };
+}
+
+/** `cached` only when the API says so; its date only when it is a valid date (older APIs send neither). */
+function cacheInfo(rawCached: unknown, rawCachedAt: unknown): Pick<AskResponseBody, 'cached' | 'cached_at'> {
+  const cached = rawCached === true;
+  const valid = cached && isString(rawCachedAt) && !Number.isNaN(Date.parse(rawCachedAt));
+  return { cached, cached_at: valid ? rawCachedAt : null };
 }
 
 function apiErrorMessage(value: unknown): string | null {

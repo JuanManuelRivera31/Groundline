@@ -2,7 +2,7 @@ import type { AskResponseBody } from '../src/types.ts';
 
 export const CONVERSATION_ID = '0f8a3c1e-5b7d-4c2a-9e1f-1234567890ab';
 
-const base = { conversation_id: CONVERSATION_ID, sources: [], articles: [], handoff_offered: false, lang: 'en' };
+const base = { conversation_id: CONVERSATION_ID, sources: [], articles: [], handoff_offered: false, lang: 'en', cached: false, cached_at: null };
 
 /** One realistic /v1/ask body per API status (shapes as in ADR-0012; texts as the engine writes them). */
 export const BODIES: Record<AskResponseBody['status'], AskResponseBody> = {

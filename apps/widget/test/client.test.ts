@@ -91,6 +91,18 @@ describe('parseAskResponse', () => {
     expect(body?.sources).toEqual([]);
     expect(body?.articles).toEqual([]);
   });
+
+  it('reads cached and cached_at; older bodies without them are not cached', () => {
+    const { cached: _c, cached_at: _a, ...older } = BODIES.answered;
+    expect(parseAskResponse(older)).toMatchObject({ cached: false, cached_at: null });
+    expect(parseAskResponse({ ...BODIES.answered, cached: true, cached_at: '2026-12-10T15:04:05.000Z' })).toMatchObject({ cached: true, cached_at: '2026-12-10T15:04:05.000Z' });
+  });
+
+  it('keeps a cached date only when cached is true and the date is valid', () => {
+    expect(parseAskResponse({ ...BODIES.answered, cached: true, cached_at: 'yesterday-ish' })).toMatchObject({ cached: true, cached_at: null });
+    expect(parseAskResponse({ ...BODIES.answered, cached: true, cached_at: 42 })).toMatchObject({ cached: true, cached_at: null });
+    expect(parseAskResponse({ ...BODIES.answered, cached: 'true', cached_at: '2026-12-10T15:04:05.000Z' })).toMatchObject({ cached: false, cached_at: null });
+  });
 });
 
 describe('requestHandoff', () => {

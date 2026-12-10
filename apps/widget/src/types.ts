@@ -26,6 +26,10 @@ export interface AskResponseBody {
   readonly articles: readonly Article[];
   readonly handoff_offered: boolean;
   readonly lang: string;
+  /** Served from the API's answer cache (ADR-0017); false when the API does not say. */
+  readonly cached: boolean;
+  /** When the cached answer was produced (ISO 8601); null unless cached with a valid date. */
+  readonly cached_at: string | null;
 }
 
 /** Why a request produced no usable answer; every one of these is shown as "unavailable". */
