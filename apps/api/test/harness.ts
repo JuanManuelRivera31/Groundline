@@ -30,8 +30,14 @@ export function engineEnv(over: EnvRecord = {}): EnvRecord {
   };
 }
 
+/** The answer cache is off unless a test turns it on (cache.test.ts), so repeated questions reach the engine. */
 export function apiEnv(over: EnvRecord = {}): EnvRecord {
-  return { IP_HASH_SECRET: IP_SECRET, ADMIN_TOKEN, CORS_ORIGINS: 'https://demo.test', ...over };
+  return { IP_HASH_SECRET: IP_SECRET, ADMIN_TOKEN, CORS_ORIGINS: 'https://demo.test', ANSWER_CACHE_TTL_DAYS: '0', ...over };
+}
+
+/** A v4 model reply with another status (handoff, declined, insufficient) and no citation. */
+export function statusReply(status: 'handoff' | 'declined' | 'insufficient', answer: string, handoffReason = ''): FakeReply {
+  return { text: JSON.stringify({ status, declined_injection: false, answer, citations: [], handoff_reason: handoffReason }) };
 }
 
 /** A v4 model answer that cites S1 with a verbatim quote. */

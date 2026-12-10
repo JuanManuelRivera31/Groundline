@@ -207,7 +207,7 @@ describe('retention', () => {
     h.advance(31 * 86_400_000);
     const fresh = await conversation(h, 'Do you have a mobile app?');
     const result = await runRetention(h.store, h.config, h.now());
-    expect(result).toEqual({ conversations: 1, handoffs: 1, rateLimitEvents: 1 });
+    expect(result).toEqual({ conversations: 1, handoffs: 1, rateLimitEvents: 1, answerCache: 0 });
     expect([...h.store.conversations.keys()]).toEqual([fresh]);
   });
 

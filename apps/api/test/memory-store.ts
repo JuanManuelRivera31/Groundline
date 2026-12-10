@@ -1,6 +1,9 @@
 import type {
   ApiUsageInput,
+  CachedAnswer,
+  CachedAnswerInput,
   CachedEmbeddingRow,
+  CacheWriteMode,
   CandidateLists,
   CandidateQuery,
   ConversationQuery,
@@ -11,6 +14,7 @@ import type {
   HandoffInput,
   HandoffRecord,
   HandoffWithConversation,
+  PurgeCutoffs,
   PurgeResult,
   RateLimitDecision,
   RateLimitRequest,
@@ -54,6 +58,12 @@ export class MemoryStore implements Store {
   readonly conversations = new Map<string, ConversationRecord>();
   readonly handoffs = new Map<string, HandoffRecord>();
   readonly demoRequests: { ipHash: string; ts: Date }[] = [];
+  /** answer_cache rows by `${questionKey}|${corpusVersion}`. */
+  readonly answerCache = new Map<string, CachedAnswer>();
+  /** Stands in for the "key@pinned_commit" list that Postgres derives from `sources`. */
+  corpusVersion = 'demo@abc';
+  /** Makes the next answer-cache reads fail (lookup errors must count as a miss). */
+  cacheReadFails = false;
   pingFails = false;
 
   ping(): Promise<void> {
@@ -208,12 +218,13 @@ export class MemoryStore implements Store {
       .map(([d, list]) => {
         const byStatus: Record<string, number> = {};
         for (const c of list) byStatus[c.status] = (byStatus[c.status] ?? 0) + 1;
-        const timed = list.filter((c) => c.status !== 'region_blocked').map((c) => c.latencyMs);
+        const timed = list.filter((c) => c.status !== 'region_blocked' && !c.cached).map((c) => c.latencyMs);
+        const cachedTimes = list.filter((c) => c.cached).map((c) => c.latencyMs);
         return {
           day: d,
           total: list.length,
           byStatus,
-          modelEligible: list.filter((c) => !c.floorHit && c.status !== 'region_blocked' && c.status !== 'articles_only').length,
+          modelEligible: list.filter((c) => !c.floorHit && !c.cached && c.status !== 'region_blocked' && c.status !== 'articles_only').length,
           unavailable: list.filter((c) => c.status === 'unavailable').length,
           latencyP50Ms: pct(timed, 0.5),
           latencyP95Ms: pct(timed, 0.95),
@@ -221,6 +232,9 @@ export class MemoryStore implements Store {
           outputTokens: list.reduce((s, c) => s + c.outputTokens, 0),
           thoughtsTokens: list.reduce((s, c) => s + c.thoughtsTokens, 0),
           costUsd: list.reduce((s, c) => s + (c.costUsd ?? 0), 0),
+          cached: list.filter((c) => c.cached).length,
+          cachedLatencyP50Ms: pct(cachedTimes, 0.5),
+          cachedLatencyP95Ms: pct(cachedTimes, 0.95),
         };
       });
     const usage = new Map<string, DailyApiUsage>();
@@ -240,7 +254,27 @@ export class MemoryStore implements Store {
     return Promise.resolve({ conversations, apiUsage: [...usage.values()] });
   }
 
-  purgeExpired(cutoffs: { readonly conversationsBefore: Date; readonly rateLimitBefore: Date }): Promise<PurgeResult> {
+  getCachedAnswers(keys: readonly string[], freshSince: Date): Promise<Map<string, CachedAnswer>> {
+    if (this.cacheReadFails) return Promise.reject(new Error('cache read failed for "a customer question"'));
+    const found = new Map<string, CachedAnswer>();
+    for (const key of keys) {
+      const row = this.answerCache.get(`${key}|${this.corpusVersion}`);
+      if (row && row.createdAt > freshSince) found.set(key, row);
+    }
+    return Promise.resolve(found);
+  }
+
+  putCachedAnswer(entry: CachedAnswerInput, write: CacheWriteMode): Promise<boolean> {
+    const status: string = entry.status;
+    if (!['answered', 'insufficient', 'handoff', 'declined'].includes(status)) return Promise.reject(new Error('answer_cache_status_check'));
+    const id = `${entry.questionKey}|${this.corpusVersion}`;
+    const existing = this.answerCache.get(id);
+    if (existing && write.mode === 'if-expired' && existing.createdAt > write.freshSince) return Promise.resolve(false);
+    this.answerCache.set(id, { ...entry, corpusVersion: this.corpusVersion });
+    return Promise.resolve(true);
+  }
+
+  purgeExpired(cutoffs: PurgeCutoffs): Promise<PurgeResult> {
     let conversations = 0;
     let handoffs = 0;
     for (const [id, c] of this.conversations) {
@@ -257,6 +291,12 @@ export class MemoryStore implements Store {
     const before = this.demoRequests.length;
     const kept = this.demoRequests.filter((e) => e.ts >= cutoffs.rateLimitBefore);
     this.demoRequests.splice(0, this.demoRequests.length, ...kept);
-    return Promise.resolve({ conversations, handoffs, rateLimitEvents: before - kept.length });
+    let answerCache = 0;
+    for (const [id, row] of this.answerCache) {
+      if (row.createdAt > cutoffs.answerCacheBefore) continue;
+      this.answerCache.delete(id);
+      answerCache++;
+    }
+    return Promise.resolve({ conversations, handoffs, rateLimitEvents: before - kept.length, answerCache });
   }
 }

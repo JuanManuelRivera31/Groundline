@@ -1,4 +1,5 @@
 import type { ConversationRecord, DailyApiUsage, DailyConversationStats, GapRow } from '@groundline/db';
+import { normalizeQuestion } from './answer-cache.ts';
 
 export interface GapQuestion {
   readonly text: string;
@@ -15,16 +16,7 @@ export interface GapGroup {
   readonly questions: readonly GapQuestion[];
 }
 
-/** Lower case, NFKC, collapsed whitespace, no trailing punctuation: "How do I…?" and "how do i… " group together. */
-export function normalizeQuestion(text: string): string {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/[\s?!.¿¡]+$/u, '')
-    .replace(/^[\s¿¡]+/u, '')
-    .trim();
-}
+export { normalizeQuestion };
 
 /**
  * Gap report: "I don't know" questions grouped by the nearest document the
@@ -100,7 +92,14 @@ export function conversationView(c: ConversationRecord): Record<string, unknown>
     cost_usd: c.costUsd,
     country: c.country,
     error: c.error,
+    cached: c.cached,
   };
+}
+
+/** Every conversation except region blocks looked the question up in the answer cache. */
+function cacheStats(d: DailyConversationStats): { hits: number; lookups: number; hit_rate: number | null } {
+  const lookups = d.total - (d.byStatus.region_blocked ?? 0);
+  return { hits: d.cached, lookups, hit_rate: lookups > 0 ? d.cached / lookups : null };
 }
 
 export function dailyView(stats: { readonly conversations: readonly DailyConversationStats[]; readonly apiUsage: readonly DailyApiUsage[] }): Record<string, unknown> {
@@ -112,8 +111,12 @@ export function dailyView(stats: { readonly conversations: readonly DailyConvers
       model_eligible: d.modelEligible,
       unavailable: d.unavailable,
       // Share of conversations that needed the model and got a model answer (not "unavailable").
+      // Cached answers did not need the model, so they are not model-eligible (ADR-0017).
       availability: d.modelEligible > 0 ? 1 - d.unavailable / d.modelEligible : null,
+      // The engine's latency (cached answers excluded, so days stay comparable).
       latency_ms: { p50: d.latencyP50Ms, p95: d.latencyP95Ms },
+      cache: cacheStats(d),
+      cached_latency_ms: { p50: d.cachedLatencyP50Ms, p95: d.cachedLatencyP95Ms },
       tokens: { prompt: d.promptTokens, output: d.outputTokens, thoughts: d.thoughtsTokens },
       equivalent_cost_usd: d.costUsd,
     })),

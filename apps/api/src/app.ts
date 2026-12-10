@@ -1,8 +1,10 @@
 import { redactPii, type AppConfig } from '@groundline/core';
+import type { CachedAnswer } from '@groundline/db';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { conversationView, dailyView, groupGaps } from './admin.ts';
+import { CACHE_REFRESH_HEADER, cacheKeyFor, expiresAt, freshSince } from './answer-cache.ts';
 import { askQuestion, blockedByRegion, checkRateLimit, regionBlocked, type EngineClients, type Store } from './ask.ts';
 import type { ApiConfig } from './config.ts';
 import { constantTimeEqual, utcDayStart } from './crypto.ts';
@@ -54,6 +56,7 @@ const DAY_MS = 86_400_000;
 const RATE_LIMIT_EVENT_RETENTION_MS = 2 * DAY_MS;
 const ADMIN_STATUSES = new Set(['answered', 'insufficient', 'handoff', 'declined', 'unavailable', 'articles_only', 'region_blocked']);
 const GAP_ROWS = 2_000;
+const MAX_LOOKUP_QUESTIONS = 20;
 
 function apiError(code: string, message: string, extra: Record<string, unknown> = {}): { error: Record<string, unknown> } {
   return { error: { code, message, ...extra } };
@@ -106,12 +109,27 @@ function dateParam(raw: string | undefined): Date | undefined | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** Deletes conversations older than RETENTION_DAYS (cases cascade) and rate-limit events older than 2 days. */
-export async function runRetention(store: Store, config: ApiConfig, now: number): Promise<{ conversations: number; handoffs: number; rateLimitEvents: number }> {
+/**
+ * Deletes conversations older than RETENTION_DAYS (cases cascade), rate-limit events older
+ * than 2 days, and answer-cache entries past ANSWER_CACHE_TTL_DAYS (all of them when it is 0).
+ */
+export async function runRetention(
+  store: Store,
+  config: ApiConfig,
+  now: number,
+): Promise<{ conversations: number; handoffs: number; rateLimitEvents: number; answerCache: number }> {
   return store.purgeExpired({
     conversationsBefore: new Date(now - config.retentionDays * DAY_MS),
     rateLimitBefore: new Date(now - RATE_LIMIT_EVENT_RETENTION_MS),
+    answerCacheBefore: freshSince(now, config.answerCacheTtlDays),
   });
+}
+
+/** Whether an Authorization header carries the admin token (compared in constant time). */
+function isAdmin(authorization: string | undefined, config: ApiConfig): boolean {
+  const header = authorization ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  return config.adminToken !== null && constantTimeEqual(token, config.adminToken);
 }
 
 export function createApp(deps: AppDeps): Hono<ApiEnv> {
@@ -210,12 +228,19 @@ export function createApp(deps: AppDeps): Hono<ApiEnv> {
       return c.json(apiError('rate_limited', message, { retry_after_sec: limit.retryAfterSec }), 429);
     }
 
-    const input = { id: deps.uuid(), question, lang, country, startedAt };
+    // The admin refresh needs the header and a valid token; otherwise the header is ignored.
+    const refresh = c.req.header(CACHE_REFRESH_HEADER) === '1' && isAdmin(c.req.header('authorization'), config);
+    const input = { id: deps.uuid(), question, lang, country, startedAt, refresh };
     const outcome = blockedByRegion(config, country)
       ? regionBlocked(input, deps.now())
       : await askQuestion({ store, config, appConfig: deps.appConfig, clients: deps.engineClients, now: deps.now }, input);
-    // The id is generated here, so the row can be written after the response (no added latency).
+    if (outcome.cache.lookupError !== null) {
+      logger.warn({ event: 'answer_cache_error', conversation_id: input.id, error: errorLabel(outcome.cache.lookupError) });
+    }
+    // The id is generated here, so the rows can be written after the response (no added latency).
     c.var.later(store.insertConversation(outcome.record));
+    const write = outcome.cache.write;
+    if (write) c.var.later(store.putCachedAnswer(write.entry, write.mode));
     logger.info({
       event: 'ask',
       conversation_id: input.id,
@@ -224,6 +249,8 @@ export function createApp(deps: AppDeps): Hono<ApiEnv> {
       country,
       answered_by: outcome.record.answeredBy,
       redacted_spans: outcome.redactedSpans,
+      cache: outcome.cache.mode,
+      cache_skip: outcome.cache.skipped ?? undefined,
     });
     return c.json(outcome.response);
   });
@@ -264,9 +291,7 @@ export function createApp(deps: AppDeps): Hono<ApiEnv> {
   // ---- Read-only admin API ----
   app.use('/v1/admin/*', async (c, next) => {
     if (config.adminToken === null) return c.json(apiError('not_found', 'Not found.'), 404);
-    const header = c.req.header('authorization') ?? '';
-    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-    if (!constantTimeEqual(token, config.adminToken)) {
+    if (!isAdmin(c.req.header('authorization'), config)) {
       logger.warn({ event: 'admin_unauthorized', route: c.req.path });
       return c.json(apiError('unauthorized', 'A valid admin token is required.'), 401);
     }
@@ -321,6 +346,40 @@ export function createApp(deps: AppDeps): Hono<ApiEnv> {
     const since = new Date(deps.now() - days * DAY_MS);
     const rows = await c.var.store.gapRows({ since, limit: GAP_ROWS });
     return c.json({ since: since.toISOString(), questions: rows.length, truncated: rows.length === GAP_ROWS, groups: groupGaps(rows) });
+  });
+
+  // Read-only: which questions have a fresh cached answer, with the same key as /v1/ask
+  // (redaction, normalization, engine fingerprint, corpus version). Used by `pnpm cache:warm`.
+  app.post('/v1/admin/cache/lookup', async (c) => {
+    const body = await readJsonObject(c);
+    if (!body.ok) return c.json(bodyError(body.code, '{"questions": ["..."]}'), 400);
+    const raw = body.value.questions;
+    const valid =
+      Array.isArray(raw) &&
+      raw.length >= 1 &&
+      raw.length <= MAX_LOOKUP_QUESTIONS &&
+      raw.every((q) => typeof q === 'string' && q.trim().length > 0 && codePoints(q.trim()) <= config.maxQuestionChars);
+    if (!valid) {
+      return c.json(apiError('invalid_request', `Send 1..${String(MAX_LOOKUP_QUESTIONS)} non-empty questions of at most ${String(config.maxQuestionChars)} characters.`), 400);
+    }
+    const questions = (raw as string[]).map((q) => q.trim());
+    const ttl = config.answerCacheTtlDays;
+    const keys = ttl > 0 ? await Promise.all(questions.map((q) => cacheKeyFor(deps.appConfig, redactPii(q).text))) : [];
+    const found = keys.length > 0 ? await c.var.store.getCachedAnswers(keys.map((k) => k.key), freshSince(deps.now(), ttl)) : new Map<string, CachedAnswer>();
+    return c.json({
+      ttl_days: ttl,
+      items: questions.map((question, i) => {
+        const key = keys[i];
+        const hit = key ? found.get(key.key) : undefined;
+        return {
+          question,
+          cached: hit !== undefined,
+          cached_at: hit ? hit.createdAt.toISOString() : null,
+          expires_at: hit ? expiresAt(hit.createdAt, ttl).toISOString() : null,
+          status: hit ? hit.status : null,
+        };
+      }),
+    });
   });
 
   app.get('/v1/admin/daily', async (c) => {

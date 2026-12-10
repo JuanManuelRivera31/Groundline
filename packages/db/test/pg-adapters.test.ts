@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ConversationRecord } from '../src/api-types.ts';
+import type { CachedAnswerInput, ConversationRecord } from '../src/api-types.ts';
 import { PgDb } from '../src/node/pg-db.ts';
 import { ClientDb } from '../src/workers/client-db.ts';
 import { PG_TEST_URL, temporarySchema } from './pg-schema.ts';
@@ -30,6 +30,7 @@ const conversation = (id: string, over: Partial<ConversationRecord> = {}): Conve
   costUsd: 0.0015,
   country: 'US',
   error: null,
+  cached: false,
   ...over,
 });
 
@@ -126,11 +127,16 @@ describe.skipIf(!PG_TEST_URL)('Postgres adapters against the local database (pnp
       );
       await db.insertConversation(conversation(uuid(3), { createdAt: new Date('2026-11-26T12:00:00Z'), status: 'unavailable', latencyMs: 7500, costUsd: 0.0005 }));
       await db.insertConversation(conversation(uuid(4), { createdAt: new Date('2026-11-26T13:00:00Z'), status: 'region_blocked', questionRedacted: null, country: 'DE', latencyMs: 5 }));
+      // Served from the answer cache: no tokens, not model-eligible, its own latency.
+      await db.insertConversation(
+        conversation(uuid(5), { createdAt: new Date('2026-11-26T12:30:00Z'), cached: true, latencyMs: 40, generationRequests: 0, promptTokens: 0, outputTokens: 0, costUsd: 0 }),
+      );
 
       const got = await db.getConversation(uuid(1));
       expect(got).toEqual(conversation(uuid(1)));
       expect(await db.getConversation(uuid(99))).toBeNull();
-      expect((await db.listConversations({ limit: 2 })).map((c) => c.id)).toEqual([uuid(4), uuid(3)]);
+      expect((await db.getConversation(uuid(5)))?.cached).toBe(true);
+      expect((await db.listConversations({ limit: 2 })).map((c) => c.id)).toEqual([uuid(4), uuid(5)]);
       expect((await db.listConversations({ limit: 10, before: new Date('2026-11-26T11:30:00Z') })).map((c) => c.id)).toEqual([uuid(2), uuid(1)]);
       expect((await db.listConversations({ limit: 10, status: 'insufficient' })).map((c) => c.id)).toEqual([uuid(2)]);
 
@@ -151,20 +157,88 @@ describe.skipIf(!PG_TEST_URL)('Postgres adapters against the local database (pnp
       expect(daily.conversations).toHaveLength(1);
       expect(daily.conversations[0]).toMatchObject({
         day: '2026-11-26',
-        total: 4,
-        byStatus: { answered: 1, insufficient: 1, unavailable: 1, region_blocked: 1 },
+        total: 5,
+        byStatus: { answered: 2, insufficient: 1, unavailable: 1, region_blocked: 1 },
         modelEligible: 2,
         unavailable: 1,
         latencyP50Ms: 1200,
         promptTokens: 4000,
+        cached: 1,
+        cachedLatencyP50Ms: 40,
+        cachedLatencyP95Ms: 40,
       });
       expect(daily.conversations[0]?.costUsd).toBeCloseTo(0.0035, 9);
       expect(daily.conversations[0]?.latencyP95Ms).toBeGreaterThan(6000);
       expect(daily.apiUsage.some((u) => u.model === 'gen' && u.requests === 1 && u.failed === 0)).toBe(true);
 
-      const purged = await db.purgeExpired({ conversationsBefore: new Date('2026-11-26T11:30:00Z'), rateLimitBefore: new Date('2026-11-26T10:01:30Z') });
-      expect(purged).toEqual({ conversations: 2, handoffs: 1, rateLimitEvents: 4 });
-      expect((await db.listConversations({ limit: 10 })).map((c) => c.id)).toEqual([uuid(4), uuid(3)]);
+      const purged = await db.purgeExpired({
+        conversationsBefore: new Date('2026-11-26T11:30:00Z'),
+        rateLimitBefore: new Date('2026-11-26T10:01:30Z'),
+        answerCacheBefore: new Date('2000-01-01T00:00:00Z'),
+      });
+      expect(purged).toEqual({ conversations: 2, handoffs: 1, rateLimitEvents: 4, answerCache: 0 });
+      expect((await db.listConversations({ limit: 10 })).map((c) => c.id)).toEqual([uuid(4), uuid(5), uuid(3)]);
+    } finally {
+      await db.close();
+    }
+  });
+
+  it('answer cache: fresh entries of the current corpus version, first answer kept, refresh replaces, CHECK on status, purge', async () => {
+    const entry = (over: Partial<CachedAnswerInput> = {}): CachedAnswerInput => ({
+      questionKey: 'k-share',
+      questionNorm: 'how do i share my dashboard',
+      engine: 'cache-v1 prompt=v4',
+      createdAt: new Date('2026-11-26T10:00:00Z'),
+      originConversationId: uuid(1),
+      status: 'answered',
+      answer: 'Use a shared link [1].',
+      sources: [{ n: 1, title: 'Shared links', url: 'https://docs.test/shared', quotes: ['Create a shared link'] }],
+      articles: [],
+      handoffOffered: false,
+      answeredBy: 'gen-a',
+      floorHit: false,
+      nearestUrl: 'https://docs.test/shared',
+      nearestTitle: 'Shared links',
+      maxSimilarity: 0.82,
+      ...over,
+    });
+    const source = { key: 'demo', name: 'Demo', repoUrl: 'https://x.test/repo', baseUrl: 'https://docs.test', license: null };
+    const fresh = new Date('2026-11-20T00:00:00Z');
+    const db = new ClientDb(schema.url);
+    try {
+      expect(await db.putCachedAnswer(entry(), { mode: 'if-expired', freshSince: fresh })).toBe(true);
+      const got = await db.getCachedAnswers(['k-share', 'k-none'], fresh);
+      expect([...got.keys()]).toEqual(['k-share']);
+      expect(got.get('k-share')).toEqual({ ...entry(), corpusVersion: 'demo@abc' });
+
+      // A fresh entry keeps the first answer; an admin refresh replaces it.
+      expect(await db.putCachedAnswer(entry({ answer: 'Second [1].', createdAt: new Date('2026-11-26T11:00:00Z') }), { mode: 'if-expired', freshSince: fresh })).toBe(false);
+      expect((await db.getCachedAnswers(['k-share'], fresh)).get('k-share')?.answer).toBe('Use a shared link [1].');
+      expect(await db.putCachedAnswer(entry({ answer: 'Refreshed [1].', createdAt: new Date('2026-11-26T12:00:00Z') }), { mode: 'replace' })).toBe(true);
+
+      // Expired (created at or before freshSince): not served, and replaced by a normal write.
+      const later = new Date('2026-11-26T12:30:00Z');
+      expect((await db.getCachedAnswers(['k-share'], later)).size).toBe(0);
+      expect(await db.putCachedAnswer(entry({ answer: 'Third [1].', createdAt: new Date('2026-11-27T00:00:00Z') }), { mode: 'if-expired', freshSince: later })).toBe(true);
+      expect((await db.getCachedAnswers(['k-share'], later)).get('k-share')?.answer).toBe('Third [1].');
+
+      // The table refuses anything but the four engine outcomes.
+      const unavailable = 'unavailable' as string;
+      await expect(db.putCachedAnswer(entry({ questionKey: 'k-bad', status: unavailable as CachedAnswerInput['status'] }), { mode: 'replace' })).rejects.toThrow(/answer_cache_status_check/);
+
+      // A re-ingest at another commit invalidates every entry; going back restores them.
+      await db.upsertSource({ ...source, pinnedCommit: 'def' });
+      expect((await db.getCachedAnswers(['k-share'], fresh)).size).toBe(0);
+      await db.upsertSource({ ...source, pinnedCommit: 'abc' });
+      expect((await db.getCachedAnswers(['k-share'], fresh)).size).toBe(1);
+
+      const purged = await db.purgeExpired({
+        conversationsBefore: new Date('2000-01-01T00:00:00Z'),
+        rateLimitBefore: new Date('2000-01-01T00:00:00Z'),
+        answerCacheBefore: new Date('2026-11-27T00:00:00Z'),
+      });
+      expect(purged.answerCache).toBe(1);
+      expect((await db.getCachedAnswers(['k-share'], fresh)).size).toBe(0);
     } finally {
       await db.close();
     }

@@ -52,7 +52,7 @@ describe.skipIf(!PG_TEST_URL).each<Adapter>(['ClientDb', 'NeonHttpDb'])('API on 
     }
     if (adapter === 'NeonHttpDb') fake = installFakeNeonHttp(schema.url);
     app = createApp({
-      config: parseApiConfig(apiEnv(), 'workers'),
+      config: parseApiConfig(apiEnv({ ANSWER_CACHE_TTL_DAYS: '7' }), 'workers'),
       appConfig: parseConfig(engineEnv({ EMBEDDING_DIMS: String(DIMS) })),
       openStore: () => {
         const db = adapter === 'ClientDb' ? new ClientDb(schema.url) : new NeonHttpDb(FAKE_NEON_URL);
@@ -124,5 +124,28 @@ describe.skipIf(!PG_TEST_URL).each<Adapter>(['ClientDb', 'NeonHttpDb'])('API on 
     const blocked = (await (await ask(Q, { 'x-test-ip': '203.0.113.78', 'x-test-country': 'FR' })).json()) as { status: string };
     expect(blocked.status).toBe('region_blocked');
     expect(gen.requests.length).toBe(before);
+  });
+
+  it('serves a repeated question from answer_cache without a model call; the admin views see it', async () => {
+    const before = gen.requests.length;
+    const hit = (await (await ask('how long is the FREE trial', { 'x-test-ip': '203.0.113.90' })).json()) as { status: string; cached: boolean; cached_at: string | null; conversation_id: string };
+    expect(hit).toMatchObject({ status: 'answered', cached: true });
+    expect(Number.isNaN(Date.parse(hit.cached_at ?? ''))).toBe(false);
+    expect(gen.requests.length).toBe(before);
+
+    const auth = { authorization: `Bearer ${ADMIN_TOKEN}` };
+    const row = (await (await call(`/v1/admin/conversations/${hit.conversation_id}`, { headers: auth })).json()) as Record<string, unknown>;
+    expect(row).toMatchObject({ cached: true, answered_by: 'gen-a', generation_requests: 0 });
+    const found = (await (
+      await call('/v1/admin/cache/lookup', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ questions: [Q, 'Can I pay with bitcoin?', 'Unknown?'] }) })
+    ).json()) as { items: { cached: boolean; status: string | null }[] };
+    expect(found.items.map((i) => [i.cached, i.status])).toEqual([
+      [true, 'answered'],
+      [true, 'insufficient'],
+      [false, null],
+    ]);
+    // Two repeats of the floor-hit question in the previous test, and this one.
+    const daily = (await (await call('/v1/admin/daily?days=1', { headers: auth })).json()) as { days: { cache: { hits: number } }[] };
+    expect(daily.days[0]?.cache.hits).toBe(3);
   });
 });

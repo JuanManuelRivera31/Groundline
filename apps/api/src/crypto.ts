@@ -6,6 +6,10 @@ function hex(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+export async function sha256Hex(message: string): Promise<string> {
+  return hex(await crypto.subtle.digest('SHA-256', encoder.encode(message)));
+}
+
 export async function hmacSha256Hex(key: string, message: string): Promise<string> {
   const cryptoKey = await crypto.subtle.importKey('raw', encoder.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return hex(await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(message)));

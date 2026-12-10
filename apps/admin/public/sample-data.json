@@ -30,7 +30,8 @@
    },
    "cost_usd": 0.0010741,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "fcbb8328-8893-414a-8d4b-d8c937255a5e",
@@ -56,7 +57,8 @@
    },
    "cost_usd": 0.0013299000000000002,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "fc1907a9-a64b-41c0-8c74-450a5f7d5098",
@@ -93,7 +95,8 @@
    },
    "cost_usd": 0.00162285,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "ffb4fd9e-16b5-46e5-8ab3-3dfc2a50623a",
@@ -119,7 +122,8 @@
    },
    "cost_usd": 0.0000013499999999999998,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "ff8beb5b-4ca5-4f3d-89f3-f2794446ff41",
@@ -145,7 +149,8 @@
    },
    "cost_usd": 0.00112295,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "ffc55f68-ccc5-4d55-878d-5a9cf889c2c4",
@@ -180,7 +185,8 @@
    },
    "cost_usd": 0.00136405,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "fecb0815-be01-41a6-8794-25f7385c92aa",
@@ -225,7 +231,8 @@
    },
    "cost_usd": 0.00206425,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "e1387c61-c67b-417b-8c68-b103a5f4246c",
@@ -251,7 +258,8 @@
    },
    "cost_usd": 0.0011926999999999999,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "e4af2447-76a2-4494-8719-2ea5855c770b",
@@ -287,7 +295,8 @@
    },
    "cost_usd": 0.0013674,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "eba60607-3ec4-4fee-8abd-65a2ed53ec3f",
@@ -323,7 +332,8 @@
    },
    "cost_usd": 0.00145425,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "f84e53a4-6c4f-4d8a-833d-e7438426d9be",
@@ -349,7 +359,8 @@
    },
    "cost_usd": 0.0012916,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "e35375c5-9a86-497b-817e-bb18b1f9f973",
@@ -375,7 +386,8 @@
    },
    "cost_usd": 0.0011942499999999998,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "e65f6499-6088-4684-804e-76973fe40209",
@@ -411,7 +423,8 @@
    },
    "cost_usd": 0.00132635,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "f99f7abe-19a9-4777-8a30-c6d35fff1f16",
@@ -437,7 +450,8 @@
    },
    "cost_usd": 0.00126775,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "d5eeaf65-e13b-4bed-8036-242c9a164535",
@@ -483,7 +497,8 @@
    },
    "cost_usd": 0.002085,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "dcb341f2-db57-4032-8444-4861eaf5acd6",
@@ -529,7 +544,8 @@
    },
    "cost_usd": 0.0020727999999999996,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "d2e70997-e74f-4981-8b03-ca0cbd5c357b",
@@ -567,7 +583,8 @@
    },
    "cost_usd": 0.002038,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "d5be9d03-3273-4213-8206-fcffab575e64",
@@ -611,7 +628,8 @@
    },
    "cost_usd": 0.00180855,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "c28406aa-373c-447a-84bd-ebd589d9ec38",
@@ -647,7 +665,8 @@
    },
    "cost_usd": 0.00151535,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "bff94737-6a3e-4b19-8d79-bdfd53e470c9",
@@ -673,7 +692,8 @@
    },
    "cost_usd": 0.0000018,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "d7646ce5-88aa-4c04-8e71-922ee1c8b937",
@@ -708,7 +728,8 @@
    },
    "cost_usd": 0.00109175,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "bfbd69b4-f719-4faa-8f9c-0bc624af738a",
@@ -734,7 +755,8 @@
    },
    "cost_usd": 0.0000018,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "af9ab560-b9a2-401f-85f9-f69205cc9d28",
@@ -760,7 +782,8 @@
    },
    "cost_usd": 0.0000012,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "bb115a61-374c-4dc7-892b-457f0549eda2",
@@ -796,7 +819,8 @@
    },
    "cost_usd": 0.0013801,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "bb7c3fa7-65cc-4a3f-8573-cff1cfa70e06",
@@ -835,7 +859,8 @@
    },
    "cost_usd": 0.0018241,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "adbc65c1-8798-4422-80c4-f1d1a300603e",
@@ -873,7 +898,8 @@
    },
    "cost_usd": 0.0018901000000000002,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "b5bb7a3d-a29d-4c6d-8bed-1ff406e1a85b",
@@ -926,7 +952,8 @@
    },
    "cost_usd": 0.0018170499999999997,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "b6bff5de-b9cc-4ec6-8129-d1afe264d87a",
@@ -963,7 +990,8 @@
    },
    "cost_usd": 0.00167675,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "a57db367-72e4-45ab-8724-eacad2994441",
@@ -1001,7 +1029,8 @@
    },
    "cost_usd": 0.0022278000000000003,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "a3d8d8e9-297a-4043-8f0c-ad8fd2207d9d",
@@ -1048,7 +1077,8 @@
    },
    "cost_usd": 0.0024596,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "a4b2f69f-261f-4def-8212-f8c9a3ab880f",
@@ -1092,7 +1122,8 @@
    },
    "cost_usd": 0.0017786500000000001,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "a33f97ac-4bdd-4a8b-86b1-4f0f95962e0c",
@@ -1137,7 +1168,8 @@
    },
    "cost_usd": 0.00172665,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "ad33b30b-10c6-4bea-8e52-a429343a8ba7",
@@ -1163,7 +1195,8 @@
    },
    "cost_usd": 0.0011045,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "a476415f-35af-4454-85ae-19abe18dd52b",
@@ -1198,7 +1231,8 @@
    },
    "cost_usd": 0.0015685999999999999,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "a530e86d-0ce3-49e6-8696-68294a48b0c1",
@@ -1235,7 +1269,8 @@
    },
    "cost_usd": 0.00135025,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "aa416f9e-fb0c-42dd-8d2b-a27abd98fc63",
@@ -1273,7 +1308,8 @@
    },
    "cost_usd": 0.00136625,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "9a0cb1ed-188e-4e88-8489-58c65b46583f",
@@ -1310,7 +1346,8 @@
    },
    "cost_usd": 0.00129425,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "92a26b29-79c3-4d4b-8291-75e476fd1031",
@@ -1349,7 +1386,8 @@
    },
    "cost_usd": 0.0000036,
    "country": null,
-   "error": "Gemini generate request timed out (live budget)."
+   "error": "Gemini generate request timed out (live budget).",
+   "cached": false
   },
   {
    "id": "a1592081-513e-4ebd-80e7-0efba04991c2",
@@ -1387,7 +1425,8 @@
    },
    "cost_usd": 0.0018901000000000002,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "93556e9a-e909-4117-8f69-d5f31aeea2d7",
@@ -1432,7 +1471,8 @@
    },
    "cost_usd": 0.0017091499999999998,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "a14cbb1f-c751-4c78-8e1d-013a3693b8fe",
@@ -1458,7 +1498,8 @@
    },
    "cost_usd": 0.0012766,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "95ca6c3d-cc3b-4455-8b20-4a5922df36a6",
@@ -1504,7 +1545,8 @@
    },
    "cost_usd": 0.0029648,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "9ea972e2-bfec-42ac-8e2d-bdb915343ea1",
@@ -1543,7 +1585,8 @@
    },
    "cost_usd": 0.001945,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "89863303-8c0a-4f76-8ec4-f3e622229584",
@@ -1569,7 +1612,8 @@
    },
    "cost_usd": 0.0000013499999999999998,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "7b8a5e1a-fe97-4638-80f3-cc6042007370",
@@ -1608,7 +1652,8 @@
    },
    "cost_usd": 0.0000048,
    "country": null,
-   "error": "live_budget_exhausted"
+   "error": "live_budget_exhausted",
+   "cached": false
   },
   {
    "id": "8e9c30ac-1b4b-424d-84d0-8f8c239e38d5",
@@ -1660,7 +1705,8 @@
    },
    "cost_usd": 0.0016297999999999998,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "8264623b-6051-4e2d-89a4-f22a5a1d8141",
@@ -1696,7 +1742,8 @@
    },
    "cost_usd": 0.0014846500000000001,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "79301271-0536-42db-80e1-edffbfcba79d",
@@ -1734,7 +1781,8 @@
    },
    "cost_usd": 0.0018027,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "8d663eb3-bd02-4689-8c3c-33352024c30b",
@@ -1772,7 +1820,8 @@
    },
    "cost_usd": 0.0018598999999999998,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "7bbd2b28-a29b-43e9-8322-4d286eeb551b",
@@ -1811,7 +1860,8 @@
    },
    "cost_usd": 0.0000039,
    "country": null,
-   "error": "live_budget_exhausted"
+   "error": "live_budget_exhausted",
+   "cached": false
   },
   {
    "id": "66db1ccb-0edc-4cf2-85b9-264b732ad6c5",
@@ -1849,7 +1899,8 @@
    },
    "cost_usd": 0.00176975,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "6d871d68-3e45-4d8d-8b3a-e328462ba67d",
@@ -1893,7 +1944,8 @@
    },
    "cost_usd": 0.00127515,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "77e85076-7b88-419e-8bb6-9831d2fec9f0",
@@ -1932,7 +1984,8 @@
    },
    "cost_usd": 0.0000048,
    "country": null,
-   "error": "Gemini generate request timed out (live budget)."
+   "error": "Gemini generate request timed out (live budget).",
+   "cached": false
   },
   {
    "id": "6d891952-a6d4-43a4-8dec-c237481ae525",
@@ -1968,7 +2021,8 @@
    },
    "cost_usd": 0.001188,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "67cbe7ab-18c5-4e72-8912-a88ea1ea6aeb",
@@ -1994,7 +2048,8 @@
    },
    "cost_usd": 0.0014142,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "6af763ea-30cf-4898-8058-102b55af440b",
@@ -2020,7 +2075,8 @@
    },
    "cost_usd": 0.0015789499999999998,
    "country": null,
-   "error": "no_valid_citations"
+   "error": "no_valid_citations",
+   "cached": false
   },
   {
    "id": "66f1e282-5733-4ff5-8410-2e63542a0aa2",
@@ -2056,7 +2112,8 @@
    },
    "cost_usd": 0.0013216999999999999,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "62123c61-595f-43e9-885f-69cf57a31095",
@@ -2082,7 +2139,8 @@
    },
    "cost_usd": 0.00111545,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "6190380e-c7e9-4872-8495-b0f9fafbdfa5",
@@ -2108,7 +2166,8 @@
    },
    "cost_usd": 0.0000012,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "5963a75d-82b7-4975-8d4f-a38397fc4d17",
@@ -2145,7 +2204,8 @@
    },
    "cost_usd": 0.0015394,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "5aa6d746-cd1a-4c16-8386-056669967d76",
@@ -2171,7 +2231,8 @@
    },
    "cost_usd": 0.00112535,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "623bf202-2005-438e-8440-19978e61aada",
@@ -2208,7 +2269,8 @@
    },
    "cost_usd": 0.0016607,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "5544c780-0236-427e-8c8f-4bfda08e373d",
@@ -2243,7 +2305,8 @@
    },
    "cost_usd": 0.0016116,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "55d31f46-d9c9-4fe5-82bb-6b7d7d7950d1",
@@ -2269,7 +2332,8 @@
    },
    "cost_usd": 0.0010041,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "4f84dd86-3a3b-4ee5-800b-266653f450b4",
@@ -2306,7 +2370,8 @@
    },
    "cost_usd": 0.0022802000000000005,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "4aeb11d9-2c6b-49a1-899e-ce0df97fca64",
@@ -2345,7 +2410,8 @@
    },
    "cost_usd": 0.001935,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "4b610911-ac3e-4c35-8690-0b15afbdec32",
@@ -2384,7 +2450,8 @@
    },
    "cost_usd": 0.0019252,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "507a5516-d66c-4d55-8194-552f5bd7440d",
@@ -2410,7 +2477,8 @@
    },
    "cost_usd": 0.0000013499999999999998,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "5338b230-a41d-4d1b-876c-5e2ea97093d2",
@@ -2449,7 +2517,8 @@
    },
    "cost_usd": 0.0021613,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "4fa82a78-e18a-443d-8525-824445ac3860",
@@ -2485,7 +2554,8 @@
    },
    "cost_usd": 0.00150905,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "53c1dc3e-c92b-43ce-8562-9629f1209af6",
@@ -2521,7 +2591,8 @@
    },
    "cost_usd": 0.001188,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "5023dfdc-5c24-4f6f-8c96-5509cb941f2a",
@@ -2556,7 +2627,8 @@
    },
    "cost_usd": 0.0013621,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "49d60f07-2b0f-4685-8adf-3a48cfc2be86",
@@ -2582,7 +2654,8 @@
    },
    "cost_usd": 0.00093405,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "3f7959f3-0d81-4392-8a63-070d910ebf42",
@@ -2620,7 +2693,8 @@
    },
    "cost_usd": 0.00191035,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "38d3cf44-829f-4457-8ff4-bfebb1df9661",
@@ -2660,7 +2734,8 @@
    },
    "cost_usd": 0.00209375,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "39aa650f-a9d9-4093-8b68-555ea0de2e21",
@@ -2686,7 +2761,8 @@
    },
    "cost_usd": 0.00000195,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "3bdbc6aa-747d-4f85-8150-d1089f5d2c16",
@@ -2712,7 +2788,8 @@
    },
    "cost_usd": 0.0000013499999999999998,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "404072de-3ca6-494e-8af5-31aeb5e663d1",
@@ -2738,7 +2815,8 @@
    },
    "cost_usd": 0.00000195,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "358b7684-a46d-4baa-8196-40b912055039",
@@ -2764,7 +2842,8 @@
    },
    "cost_usd": 0.0013756500000000002,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "2d4eb59c-3440-4669-8b29-69b25bbefea9",
@@ -2803,7 +2882,8 @@
    },
    "cost_usd": 0.0000048,
    "country": null,
-   "error": "Gemini generate request timed out (live budget)."
+   "error": "Gemini generate request timed out (live budget).",
+   "cached": false
   },
   {
    "id": "32dc5631-4bc5-49f5-8357-d4fd304a552b",
@@ -2838,7 +2918,8 @@
    },
    "cost_usd": 0.0011935,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "2cb01561-7da2-4b30-89b5-ebe73933b51b",
@@ -2874,7 +2955,8 @@
    },
    "cost_usd": 0.0014497,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "288cc279-1a98-409f-8c91-66bd23c4f6ce",
@@ -2913,7 +2995,8 @@
    },
    "cost_usd": 0.0000045,
    "country": null,
-   "error": "live_budget_exhausted"
+   "error": "live_budget_exhausted",
+   "cached": false
   },
   {
    "id": "2e06cd42-7e94-4d93-8ec5-28a891c7ffe7",
@@ -2948,7 +3031,8 @@
    },
    "cost_usd": 0.0016090999999999998,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "2ce0adce-65fb-409d-830a-02fd52c4b177",
@@ -2974,7 +3058,8 @@
    },
    "cost_usd": 0.0009674499999999999,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "2c15e3a4-4b64-483c-8b4c-c5d2d87655ae",
@@ -3013,7 +3098,8 @@
    },
    "cost_usd": 0.0000036,
    "country": null,
-   "error": "live_budget_exhausted"
+   "error": "live_budget_exhausted",
+   "cached": false
   },
   {
    "id": "156c80ba-ffb3-4179-8656-d8cf19e07e8e",
@@ -3050,7 +3136,8 @@
    },
    "cost_usd": 0.0013937,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "275a9344-12d4-433c-88ae-46aec5419ce6",
@@ -3088,7 +3175,8 @@
    },
    "cost_usd": 0.0017102,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "247f907f-8129-42a5-846c-3e8aa06627a7",
@@ -3123,7 +3211,8 @@
    },
    "cost_usd": 0.0011935,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "1589066d-33c0-4782-81f9-26d0e6aedc92",
@@ -3149,7 +3238,8 @@
    },
    "cost_usd": 0.0014202000000000002,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "187f1078-0ee2-4c09-8c7b-06cecb7cb7c3",
@@ -3188,7 +3278,8 @@
    },
    "cost_usd": 0.00000315,
    "country": null,
-   "error": "live_budget_exhausted"
+   "error": "live_budget_exhausted",
+   "cached": false
   },
   {
    "id": "20bffa61-7de7-4511-89ac-de2df743c32e",
@@ -3226,7 +3317,8 @@
    },
    "cost_usd": 0.0017724,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "1c12dc46-ac7a-425a-8ea5-b7d680fe1894",
@@ -3252,7 +3344,8 @@
    },
    "cost_usd": 0.0015949499999999997,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "07ac3ffa-f760-47fd-8ce7-476ce79bc391",
@@ -3278,7 +3371,8 @@
    },
    "cost_usd": 0.003519,
    "country": null,
-   "error": "invalid_output: finishReason MAX_TOKENS"
+   "error": "invalid_output: finishReason MAX_TOKENS",
+   "cached": false
   },
   {
    "id": "0884a13f-7146-4ecc-8dc5-2c8d29384591",
@@ -3316,7 +3410,8 @@
    },
    "cost_usd": 0.0018527,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "07c14f1e-7417-45b1-88fb-2cff5d8b8964",
@@ -3351,7 +3446,8 @@
    },
    "cost_usd": 0.0000036,
    "country": null,
-   "error": "live_budget_exhausted"
+   "error": "live_budget_exhausted",
+   "cached": false
   },
   {
    "id": "05dcda9b-9d78-4113-8558-95b4ccf65c69",
@@ -3386,7 +3482,8 @@
    },
    "cost_usd": 0.00136405,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "0f23406c-512d-4ac3-881d-1de915762de6",
@@ -3412,7 +3509,8 @@
    },
    "cost_usd": 0.0013517,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "148cd188-4e24-4f53-89bb-5a65750a56f7",
@@ -3449,7 +3547,8 @@
    },
    "cost_usd": 0.0015923,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "12b7dda5-34c1-4e57-8ed3-2b053b6a1a76",
@@ -3494,7 +3593,8 @@
    },
    "cost_usd": 0.0017818,
    "country": null,
-   "error": null
+   "error": null,
+   "cached": false
   },
   {
    "id": "074df19e-1b1e-4589-8048-a1ab5ab462a2",
@@ -3533,7 +3633,8 @@
    },
    "cost_usd": 0.0000025499999999999997,
    "country": null,
-   "error": "live_budget_exhausted"
+   "error": "live_budget_exhausted",
+   "cached": false
   }
  ],
  "handoffs": [
@@ -4505,6 +4606,15 @@
      "p50": 3566,
      "p95": 7520
     },
+    "cache": {
+     "hits": 0,
+     "lookups": 8,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
+    },
     "tokens": {
      "prompt": 20690,
      "output": 2093,
@@ -4526,6 +4636,15 @@
     "latency_ms": {
      "p50": 6469,
      "p95": 10555.4
+    },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
     },
     "tokens": {
      "prompt": 21626,
@@ -4549,6 +4668,15 @@
      "p50": 7456,
      "p95": 7534.7
     },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
+    },
     "tokens": {
      "prompt": 12383,
      "output": 596,
@@ -4570,6 +4698,15 @@
     "latency_ms": {
      "p50": 1558,
      "p95": 4440.099999999999
+    },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
     },
     "tokens": {
      "prompt": 13102,
@@ -4593,6 +4730,15 @@
      "p50": 1764,
      "p95": 8843.749999999998
     },
+    "cache": {
+     "hits": 0,
+     "lookups": 8,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
+    },
     "tokens": {
      "prompt": 22894,
      "output": 2188,
@@ -4614,6 +4760,15 @@
     "latency_ms": {
      "p50": 2259,
      "p95": 5312.599999999999
+    },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
     },
     "tokens": {
      "prompt": 18609,
@@ -4638,6 +4793,15 @@
      "p50": 3872,
      "p95": 14336.399999999994
     },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
+    },
     "tokens": {
      "prompt": 19583,
      "output": 1252,
@@ -4659,6 +4823,15 @@
     "latency_ms": {
      "p50": 3534,
      "p95": 7535.4
+    },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
     },
     "tokens": {
      "prompt": 12999,
@@ -4683,6 +4856,15 @@
      "p50": 4770,
      "p95": 7501.7
     },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
+    },
     "tokens": {
      "prompt": 19581,
      "output": 2272,
@@ -4704,6 +4886,15 @@
     "latency_ms": {
      "p50": 2747.5,
      "p95": 7304.949999999998
+    },
+    "cache": {
+     "hits": 0,
+     "lookups": 8,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
     },
     "tokens": {
      "prompt": 25065,
@@ -4727,6 +4918,15 @@
      "p50": 1965,
      "p95": 9615.899999999998
     },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
+    },
     "tokens": {
      "prompt": 15463,
      "output": 1572,
@@ -4747,6 +4947,15 @@
     "latency_ms": {
      "p50": 2497,
      "p95": 3549.399999999999
+    },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
     },
     "tokens": {
      "prompt": 20411,
@@ -4769,6 +4978,15 @@
      "p50": 3170,
      "p95": 12169.499999999998
     },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
+    },
     "tokens": {
      "prompt": 22630,
      "output": 913,
@@ -4789,6 +5007,15 @@
     "latency_ms": {
      "p50": 1873,
      "p95": 4936.999999999998
+    },
+    "cache": {
+     "hits": 0,
+     "lookups": 7,
+     "hit_rate": 0
+    },
+    "cached_latency_ms": {
+     "p50": null,
+     "p95": null
     },
     "tokens": {
      "prompt": 19906,

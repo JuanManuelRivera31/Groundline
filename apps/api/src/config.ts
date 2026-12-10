@@ -37,6 +37,11 @@ export interface ApiConfig {
   /** Node only: honour the x-groundline-dev-country header (manual tests). */
   readonly devCountryHeader: boolean;
   readonly retentionDays: number;
+  /**
+   * Lifetime of an answer-cache entry in days (ADR-0017); 0 turns the cache off.
+   * Never above retentionDays, so cached text never outlives the conversations.
+   */
+  readonly answerCacheTtlDays: number;
   readonly handoffWebhook: HandoffWebhookConfig | null;
   readonly port: number;
 }
@@ -46,6 +51,8 @@ export class ApiConfigError extends Error {
 }
 
 const MIN_ADMIN_TOKEN_CHARS = 32;
+/** Code default; the demo's wrangler.toml sets 30, the retention maximum (ADR-0017). */
+export const DEFAULT_ANSWER_CACHE_TTL_DAYS = 7;
 const MIN_IP_SECRET_CHARS = 32;
 
 function intSetting(env: EnvRecord, name: string, fallback: number, min: number, max: number): number {
@@ -134,6 +141,12 @@ export function parseApiConfig(env: EnvRecord, runtime: ApiRuntime): ApiConfig {
     if (!/^https?:\/\/[^/\s]+$/.test(o)) throw new ApiConfigError(`CORS_ORIGINS entries must be origins like https://example.com (got ${o}).`);
   }
 
+  const retentionDays = intSetting(env, 'RETENTION_DAYS', 30, 1, 3_650);
+  const answerCacheTtlDays = intSetting(env, 'ANSWER_CACHE_TTL_DAYS', Math.min(DEFAULT_ANSWER_CACHE_TTL_DAYS, retentionDays), 0, 3_650);
+  if (answerCacheTtlDays > retentionDays) {
+    throw new ApiConfigError(`ANSWER_CACHE_TTL_DAYS (${answerCacheTtlDays}) must not exceed RETENTION_DAYS (${retentionDays}).`);
+  }
+
   return {
     runtime,
     corsOrigins,
@@ -149,7 +162,8 @@ export function parseApiConfig(env: EnvRecord, runtime: ApiRuntime): ApiConfig {
     blockUnknownCountry: runtime === 'workers',
     devCountry: runtime === 'node' ? countrySetting(env, 'DEV_COUNTRY') : null,
     devCountryHeader: runtime === 'node' && boolSetting(env, 'DEV_COUNTRY_HEADER'),
-    retentionDays: intSetting(env, 'RETENTION_DAYS', 30, 1, 3_650),
+    retentionDays,
+    answerCacheTtlDays,
     handoffWebhook: webhookSetting(env),
     port: intSetting(env, 'API_PORT', 8787, 1, 65_535),
   };

@@ -9,8 +9,9 @@ import {
   type EmbeddingClient,
   type GenerationClient,
 } from '@groundline/core';
-import type { ApiStore, ArticleRef, ConversationRecord, ConversationSource } from '@groundline/db';
+import type { ApiStore, ArticleRef, CachedAnswerInput, CacheWriteMode, ConversationRecord, ConversationSource } from '@groundline/db';
 import { cacheStoreFor, createAnswerRuntime, type AnswerRuntimeDb } from '@groundline/evals/runtime';
+import { cachedFields, cacheKeyFor, cacheSkipReason, entryFor, freshSince, isCacheableStatus, type CacheKey, type CacheSkip } from './answer-cache.ts';
 import type { ApiConfig } from './config.ts';
 import { hashIp, utcDayStart } from './crypto.ts';
 import { API_MESSAGES, type Lang } from './messages.ts';
@@ -31,6 +32,10 @@ export interface AskResponse {
   readonly articles: readonly ArticleRef[];
   readonly handoff_offered: boolean;
   readonly lang: Lang;
+  /** True when the answer came from the answer cache (ADR-0017); no Gemini call was made. */
+  readonly cached: boolean;
+  /** When the cached answer was produced (ISO 8601); null unless `cached`. */
+  readonly cached_at: string | null;
 }
 
 /** Offline fakes for the Gemini clients (tests only). */
@@ -107,12 +112,29 @@ export interface AskInput {
   readonly lang: Lang;
   readonly country: string | null;
   readonly startedAt: number;
+  /** Admin refresh (valid token + header): skip the lookup and replace the entry if the new answer is cacheable. */
+  readonly refresh: boolean;
 }
+
+/** What the answer cache did for one request (ADR-0017). */
+export interface CacheTrace {
+  /** off: TTL 0 or no lookup (region block); hit; miss; refresh: admin refresh. */
+  readonly mode: 'off' | 'hit' | 'miss' | 'refresh';
+  /** The entry to write after the response, or null. */
+  readonly write: { readonly entry: CachedAnswerInput; readonly mode: CacheWriteMode } | null;
+  /** Why a miss or refresh stores nothing. */
+  readonly skipped: CacheSkip | null;
+  /** The lookup failed and the request continued as a miss. */
+  readonly lookupError: unknown;
+}
+
+const NO_CACHE: CacheTrace = { mode: 'off', write: null, skipped: null, lookupError: null };
 
 export interface AskOutcome {
   readonly response: AskResponse;
   readonly record: ConversationRecord;
   readonly redactedSpans: number;
+  readonly cache: CacheTrace;
 }
 
 function baseRecord(input: AskInput, now: number): Omit<ConversationRecord, 'questionRedacted' | 'status' | 'answer'> {
@@ -137,13 +159,15 @@ function baseRecord(input: AskInput, now: number): Omit<ConversationRecord, 'que
     costUsd: null,
     country: input.country,
     error: null,
+    cached: false,
   };
 }
 
-function respond(record: ConversationRecord, redactedSpans: number): AskOutcome {
+function respond(record: ConversationRecord, redactedSpans: number, cache: CacheTrace = NO_CACHE, cachedAt: Date | null = null): AskOutcome {
   return {
     record,
     redactedSpans,
+    cache,
     response: {
       conversation_id: record.id,
       status: record.status as ApiStatus,
@@ -152,6 +176,8 @@ function respond(record: ConversationRecord, redactedSpans: number): AskOutcome 
       articles: record.articles,
       handoff_offered: record.handoffOffered,
       lang: record.lang,
+      cached: record.cached,
+      cached_at: record.cached && cachedAt ? cachedAt.toISOString() : null,
     },
   };
 }
@@ -164,7 +190,7 @@ export function regionBlocked(input: AskInput, now: number): AskOutcome {
     status: 'region_blocked',
     answer: API_MESSAGES.regionBlocked[input.lang],
   };
-  return respond(record, 0);
+  return respond(record, 0, NO_CACHE);
 }
 
 export function blockedByRegion(config: ApiConfig, country: string | null): boolean {
@@ -172,7 +198,7 @@ export function blockedByRegion(config: ApiConfig, country: string | null): bool
 }
 
 /** Daily AI budget spent: up to 3 articles without any Gemini call (cached query embedding → vector search; else full-text). */
-async function articlesOnly(ctx: AskContext, input: AskInput, question: string, redactedSpans: number): Promise<AskOutcome> {
+async function articlesOnly(ctx: AskContext, input: AskInput, question: string, redactedSpans: number, cache: CacheTrace): Promise<AskOutcome> {
   const emb = ctx.appConfig.embedding;
   const plan = await planEmbeddings(cacheStoreFor(ctx.store), emb, [question], 'RETRIEVAL_QUERY');
   const cached = plan.cached.get(plan.keys[0] ?? '');
@@ -194,19 +220,42 @@ async function articlesOnly(ctx: AskContext, input: AskInput, question: string, 
     maxSimilarity: cached ? (hits[0]?.score ?? null) : null,
     error: cached ? 'demo_daily_cap' : 'demo_daily_cap: fts',
   };
-  return respond(record, redactedSpans);
+  return respond(record, redactedSpans, cache);
 }
 
 /**
- * Redacts the question, applies the daily generation cap and runs the frozen
- * engine in live mode. Only the redacted text reaches the model or the database.
+ * Redacts the question, looks it up in the answer cache, applies the daily
+ * generation cap and runs the frozen engine in live mode. Only the redacted text
+ * reaches the model, the cache or the database.
  */
 export async function askQuestion(ctx: AskContext, input: AskInput): Promise<AskOutcome> {
   const redacted = redactPii(input.question);
   const question = redacted.text;
+  const ttl = ctx.config.answerCacheTtlDays;
+  let key: CacheKey | null = null;
+  let lookupError: unknown = null;
+  if (ttl > 0) {
+    key = await cacheKeyFor(ctx.appConfig, question);
+    if (!input.refresh) {
+      try {
+        const hit = (await ctx.store.getCachedAnswers([key.key], freshSince(ctx.now(), ttl))).get(key.key);
+        if (hit) {
+          // Served before the budget check: a cached answer needs no Gemini call, so it is given even when the cap is spent.
+          const record: ConversationRecord = { ...baseRecord(input, ctx.now()), questionRedacted: question, ...cachedFields(hit) };
+          return respond(record, redacted.total, { mode: 'hit', write: null, skipped: null, lookupError: null }, hit.createdAt);
+        }
+      } catch (error) {
+        lookupError = error;
+      }
+    }
+  }
+  const mode: CacheTrace['mode'] = key === null ? 'off' : input.refresh ? 'refresh' : 'miss';
+
   const appConfig = cappedConfig(ctx.appConfig, ctx.config.demoDailyGenCap);
   const runtime = await createAnswerRuntime(appConfig, ctx.store, { embedKind: 'api_embed_query', mode: 'live', clients: ctx.clients });
-  if (runtime.generationQuotas.every((q) => q.remaining < 1)) return articlesOnly(ctx, input, question, redacted.total);
+  if (runtime.generationQuotas.every((q) => q.remaining < 1)) {
+    return articlesOnly(ctx, input, question, redacted.total, { mode, write: null, skipped: key ? 'status' : null, lookupError });
+  }
 
   const result = await answerQuestion(runtime.deps, question);
   const nearest = result.sources[0];
@@ -231,5 +280,16 @@ export async function askQuestion(ctx: AskContext, input: AskInput): Promise<Ask
     costUsd: result.costUsd,
     error: result.error,
   };
-  return respond(record, redacted.total);
+  if (key === null) return respond(record, redacted.total);
+
+  const primary = ctx.appConfig.generation.models[0] ?? ctx.appConfig.generation.model;
+  const skipped = cacheSkipReason(result, primary, redacted.total);
+  const write =
+    skipped === null && isCacheableStatus(result.status)
+      ? {
+          entry: entryFor(record, result.status, key, new Date(ctx.now())),
+          mode: input.refresh ? ({ mode: 'replace' } as const) : ({ mode: 'if-expired', freshSince: freshSince(ctx.now(), ttl) } as const),
+        }
+      : null;
+  return respond(record, redacted.total, { mode, write, skipped, lookupError });
 }

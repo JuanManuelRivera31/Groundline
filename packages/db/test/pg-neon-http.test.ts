@@ -32,6 +32,7 @@ const conversation = (id: string, over: Partial<ConversationRecord> = {}): Conve
   costUsd: 0.0015,
   country: 'US',
   error: null,
+  cached: false,
   ...over,
 });
 
@@ -123,16 +124,45 @@ describe.skipIf(!PG_TEST_URL)('NeonHttpDb over a fake Neon HTTP endpoint on the 
     const daily = await db.dailyStats(new Date('2026-11-26T00:00:00Z'));
     expect(daily.conversations[0]).toMatchObject({ day: '2026-11-26', total: 3, byStatus: { answered: 1, insufficient: 1, region_blocked: 1 } });
 
+    // The answer cache over HTTP: parameters (timestamptz, uuid, jsonb, booleans) and the corpus-version subquery.
+    const entry = {
+      questionKey: 'k1',
+      questionNorm: 'how do i add a goal',
+      engine: 'cache-v1',
+      createdAt: new Date('2026-11-26T10:00:00Z'),
+      originConversationId: uuid(1),
+      status: 'answered' as const,
+      answer: 'Use the goals page [1].',
+      sources: [{ n: 1, title: 'Goals', url: 'https://docs.test/goals#add', quotes: ['Add a goal from the settings'] }],
+      articles: [],
+      handoffOffered: false,
+      answeredBy: 'gemini-3.5-flash-lite',
+      floorHit: false,
+      nearestUrl: 'https://docs.test/goals#add',
+      nearestTitle: 'Goals',
+      maxSimilarity: 0.81,
+    };
+    const fresh = new Date('2026-11-20T00:00:00Z');
+    expect(await db.putCachedAnswer(entry, { mode: 'if-expired', freshSince: fresh })).toBe(true);
+    expect(await db.putCachedAnswer({ ...entry, answer: 'Other.' }, { mode: 'if-expired', freshSince: fresh })).toBe(false);
+    expect((await db.getCachedAnswers(['k1'], fresh)).get('k1')).toEqual({ ...entry, corpusVersion: 'demo@abc' });
+    expect(await db.putCachedAnswer({ ...entry, answer: 'Refreshed [1].' }, { mode: 'replace' })).toBe(true);
+    expect((await db.getCachedAnswers(['k1'], fresh)).get('k1')?.answer).toBe('Refreshed [1].');
+
     const before = fake.requests.length;
-    const purged = await db.purgeExpired({ conversationsBefore: new Date('2026-11-26T11:30:00Z'), rateLimitBefore: new Date('2026-11-26T10:01:30Z') });
-    expect(purged).toEqual({ conversations: 2, handoffs: 1, rateLimitEvents: 4 });
-    expect(fake.requests.slice(before)).toEqual([{ batch: true, statements: 3 }]);
+    const purged = await db.purgeExpired({
+      conversationsBefore: new Date('2026-11-26T11:30:00Z'),
+      rateLimitBefore: new Date('2026-11-26T10:01:30Z'),
+      answerCacheBefore: new Date('2026-11-26T10:00:00Z'),
+    });
+    expect(purged).toEqual({ conversations: 2, handoffs: 1, rateLimitEvents: 4, answerCache: 1 });
+    expect(fake.requests.slice(before)).toEqual([{ batch: true, statements: 4 }]);
   });
 
   it('rolls back a failing batch and refuses interactive transactions (ingestion stays on Node)', async () => {
     const db = new NeonHttpDb(FAKE_NEON_URL);
     await expect(db.syncSource(1, [])).rejects.toThrow(/Interactive transactions are not available over Neon HTTP/);
-    await expect(db.purgeExpired({ conversationsBefore: new Date('invalid'), rateLimitBefore: new Date() })).rejects.toThrow();
+    await expect(db.purgeExpired({ conversationsBefore: new Date('invalid'), rateLimitBefore: new Date(), answerCacheBefore: new Date() })).rejects.toThrow();
     expect((await db.listConversations({ limit: 10 })).map((c) => c.id)).toEqual([uuid(3)]);
   });
 });

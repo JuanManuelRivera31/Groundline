@@ -93,6 +93,7 @@ describe('helpers', () => {
       costUsd: 0.001,
       country: null,
       error: null,
+      cached: false,
     };
     const rows: SampleConversation[] = [
       { record: { ...base, status: 'answered', floorHit: false, latencyMs: 100 }, usage: [] },

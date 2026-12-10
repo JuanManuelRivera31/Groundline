@@ -18,6 +18,10 @@ export interface LogFields {
   /** Error class name or a fixed code, never an error message. */
   readonly error?: string | undefined;
   readonly count?: number | undefined;
+  /** Answer cache (ADR-0017): off, hit, miss or refresh. */
+  readonly cache?: 'off' | 'hit' | 'miss' | 'refresh' | undefined;
+  /** Why a miss or refresh stored nothing: status, error, pii or fallback. */
+  readonly cache_skip?: 'status' | 'error' | 'pii' | 'fallback' | undefined;
 }
 
 export interface Logger {

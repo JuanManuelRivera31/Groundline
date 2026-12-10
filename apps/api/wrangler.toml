@@ -47,6 +47,10 @@ RATE_LIMIT_PER_MINUTE = "3"
 RATE_LIMIT_PER_DAY = "15"
 MAX_QUESTION_CHARS = "500"
 RETENTION_DAYS = "30"
+# Answer cache (ADR-0017): the maximum, equal to RETENTION_DAYS. The corpus is pinned and the
+# key changes with any engine change, so a cached answer cannot go stale; the chips stay warm
+# for 30 days after `pnpm cache:warm` (refresh with --refresh in the last 7 days).
+ANSWER_CACHE_TTL_DAYS = "30"
 
 # Database: Neon (AWS us-east-1) over its HTTP SQL endpoint (NeonHttpDb), with the
 # DATABASE_URL secret (pnpm worker:secrets --database-url-from NEON_DATABASE_URL).

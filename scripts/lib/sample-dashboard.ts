@@ -148,6 +148,7 @@ export function sampleConversations(runs: readonly AnswerRun[], titleRuns: reado
       costUsd: r.cost_usd,
       country: null,
       error: r.error,
+      cached: false,
     };
     const usage: UsageEvent[] = [];
     if ((r.usage.embeddingTokens ?? 0) > 0 && run.config.embeddingModel) {
@@ -185,12 +186,13 @@ export function dailyStats(conversations: readonly SampleConversation[]): { conv
     .map(([d, list]): DailyConversationStats => {
       const byStatus: Record<string, number> = {};
       for (const c of list) byStatus[c.status] = (byStatus[c.status] ?? 0) + 1;
-      const timed = list.filter((c) => c.status !== 'region_blocked').map((c) => c.latencyMs);
+      const timed = list.filter((c) => c.status !== 'region_blocked' && !c.cached).map((c) => c.latencyMs);
+      const cachedTimes = list.filter((c) => c.cached).map((c) => c.latencyMs);
       return {
         day: d,
         total: list.length,
         byStatus,
-        modelEligible: list.filter((c) => !c.floorHit && c.status !== 'region_blocked' && c.status !== 'articles_only').length,
+        modelEligible: list.filter((c) => !c.floorHit && !c.cached && c.status !== 'region_blocked' && c.status !== 'articles_only').length,
         unavailable: list.filter((c) => c.status === 'unavailable').length,
         latencyP50Ms: percentileCont(timed, 0.5),
         latencyP95Ms: percentileCont(timed, 0.95),
@@ -198,6 +200,9 @@ export function dailyStats(conversations: readonly SampleConversation[]): { conv
         outputTokens: list.reduce((s, c) => s + c.outputTokens, 0),
         thoughtsTokens: list.reduce((s, c) => s + c.thoughtsTokens, 0),
         costUsd: Math.round(list.reduce((s, c) => s + (c.costUsd ?? 0), 0) * 1e7) / 1e7,
+        cached: list.filter((c) => c.cached).length,
+        cachedLatencyP50Ms: percentileCont(cachedTimes, 0.5),
+        cachedLatencyP95Ms: percentileCont(cachedTimes, 0.95),
       };
     });
   const usage = new Map<string, DailyApiUsage>();

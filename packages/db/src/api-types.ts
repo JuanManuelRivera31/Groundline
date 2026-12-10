@@ -43,7 +43,45 @@ export interface ConversationRecord {
   /** ISO 3166-1 alpha-2 code only. */
   readonly country: string | null;
   readonly error: string | null;
+  /** Served from answer_cache, with no Gemini call (ADR-0017). */
+  readonly cached: boolean;
 }
+
+/** The engine outcomes that may be cached (ADR-0017); the table's CHECK refuses any other. */
+export type CacheableStatus = 'answered' | 'insufficient' | 'handoff' | 'declined';
+
+/** One answer_cache entry as written; the corpus version is resolved by the store from `sources`. */
+export interface CachedAnswerInput {
+  /** SHA-256 hex of [engine fingerprint, normalized redacted question]. */
+  readonly questionKey: string;
+  readonly questionNorm: string;
+  /** Readable engine fingerprint (prompt, embedding model, floor, retrieval, chain). */
+  readonly engine: string;
+  readonly createdAt: Date;
+  readonly originConversationId: string;
+  readonly status: CacheableStatus;
+  readonly answer: string;
+  readonly sources: readonly ConversationSource[];
+  readonly articles: readonly ArticleRef[];
+  readonly handoffOffered: boolean;
+  readonly answeredBy: string | null;
+  readonly floorHit: boolean;
+  readonly nearestUrl: string | null;
+  readonly nearestTitle: string | null;
+  readonly maxSimilarity: number | null;
+}
+
+export interface CachedAnswer extends CachedAnswerInput {
+  /** "key@pinned_commit" of every source when the entry was written. */
+  readonly corpusVersion: string;
+}
+
+/**
+ * When a write meets an entry with the same key and corpus version:
+ * `if-expired` replaces it only when it was created at or before `freshSince`;
+ * `replace` always replaces it (the admin refresh).
+ */
+export type CacheWriteMode = { readonly mode: 'if-expired'; readonly freshSince: Date } | { readonly mode: 'replace' };
 
 export interface HandoffInput {
   readonly id: string;
@@ -103,6 +141,10 @@ export interface DailyConversationStats {
   readonly outputTokens: number;
   readonly thoughtsTokens: number;
   readonly costUsd: number;
+  /** Conversations served from the answer cache (not model-eligible, not in the engine latency). */
+  readonly cached: number;
+  readonly cachedLatencyP50Ms: number | null;
+  readonly cachedLatencyP95Ms: number | null;
 }
 
 export interface DailyApiUsage {
@@ -120,6 +162,14 @@ export interface PurgeResult {
   readonly conversations: number;
   readonly handoffs: number;
   readonly rateLimitEvents: number;
+  readonly answerCache: number;
+}
+
+export interface PurgeCutoffs {
+  readonly conversationsBefore: Date;
+  readonly rateLimitBefore: Date;
+  /** answer_cache rows created at or before this instant are deleted (expired). */
+  readonly answerCacheBefore: Date;
 }
 
 export interface ConversationQuery {
@@ -150,6 +200,17 @@ export interface ApiStore {
   gapRows(query: { readonly since: Date; readonly limit: number }): Promise<GapRow[]>;
   dailyStats(since: Date): Promise<{ readonly conversations: DailyConversationStats[]; readonly apiUsage: DailyApiUsage[] }>;
 
-  /** Deletes conversations (and their hand-off cases) created before `conversationsBefore`, and rate-limit events before `rateLimitBefore`. */
-  purgeExpired(cutoffs: { readonly conversationsBefore: Date; readonly rateLimitBefore: Date }): Promise<PurgeResult>;
+  /**
+   * Answer-cache entries for the current corpus version created after `freshSince`, by question key.
+   * The corpus version is resolved from `sources` inside the query (ADR-0017).
+   */
+  getCachedAnswers(keys: readonly string[], freshSince: Date): Promise<Map<string, CachedAnswer>>;
+  /** Writes an entry for the current corpus version; returns whether a row was written. */
+  putCachedAnswer(entry: CachedAnswerInput, write: CacheWriteMode): Promise<boolean>;
+
+  /**
+   * Deletes conversations (and their hand-off cases) created before `conversationsBefore`,
+   * rate-limit events before `rateLimitBefore`, and expired answer-cache entries.
+   */
+  purgeExpired(cutoffs: PurgeCutoffs): Promise<PurgeResult>;
 }

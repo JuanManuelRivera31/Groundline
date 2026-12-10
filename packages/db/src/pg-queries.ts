@@ -14,6 +14,9 @@ import type {
 } from './types.ts';
 import type {
   ApiStore,
+  CachedAnswer,
+  CachedAnswerInput,
+  CacheWriteMode,
   ConversationQuery,
   ConversationRecord,
   DailyApiUsage,
@@ -22,6 +25,7 @@ import type {
   HandoffInput,
   HandoffRecord,
   HandoffWithConversation,
+  PurgeCutoffs,
   PurgeResult,
   RateLimitDecision,
   RateLimitRequest,
@@ -53,7 +57,7 @@ const toHit = (row: SearchRow): SearchHit => ({
 
 const CONVERSATION_COLUMNS = `id, created_at, question_redacted, lang, status, answer, sources, articles, handoff_offered, answered_by,
   floor_hit, hedged, nearest_url, nearest_title, max_similarity, latency_ms, generation_requests, prompt_tokens, output_tokens,
-  thoughts_tokens, cost_usd, country, error`;
+  thoughts_tokens, cost_usd, country, error, cached`;
 
 interface ConversationRow {
   id: string;
@@ -79,6 +83,7 @@ interface ConversationRow {
   cost_usd: number | null;
   country: string | null;
   error: string | null;
+  cached: boolean;
 }
 
 const toConversation = (r: ConversationRow): ConversationRecord => ({
@@ -105,6 +110,55 @@ const toConversation = (r: ConversationRow): ConversationRecord => ({
   costUsd: r.cost_usd,
   country: r.country,
   error: r.error,
+  cached: r.cached,
+});
+
+/**
+ * The corpus version an answer-cache entry belongs to: "key@pinned_commit" of every source.
+ * Evaluated inside each cache statement, so a re-ingest at another commit invalidates
+ * every entry without an extra round trip (ADR-0017).
+ */
+const CORPUS_VERSION_SQL = `(SELECT coalesce(string_agg(key || '@' || pinned_commit, ',' ORDER BY key), '') FROM sources)`;
+
+const CACHE_COLUMNS = `question_key, corpus_version, question_norm, engine, created_at, origin_conversation_id, status, answer,
+  sources, articles, handoff_offered, answered_by, floor_hit, nearest_url, nearest_title, max_similarity`;
+
+interface CacheRow {
+  question_key: string;
+  corpus_version: string;
+  question_norm: string;
+  engine: string;
+  created_at: Date;
+  origin_conversation_id: string;
+  status: CachedAnswer['status'];
+  answer: string;
+  sources: CachedAnswer['sources'];
+  articles: CachedAnswer['articles'];
+  handoff_offered: boolean;
+  answered_by: string | null;
+  floor_hit: boolean;
+  nearest_url: string | null;
+  nearest_title: string | null;
+  max_similarity: number | null;
+}
+
+const toCachedAnswer = (r: CacheRow): CachedAnswer => ({
+  questionKey: r.question_key,
+  corpusVersion: r.corpus_version,
+  questionNorm: r.question_norm,
+  engine: r.engine,
+  createdAt: r.created_at,
+  originConversationId: r.origin_conversation_id,
+  status: r.status,
+  answer: r.answer,
+  sources: r.sources,
+  articles: r.articles,
+  handoffOffered: r.handoff_offered,
+  answeredBy: r.answered_by,
+  floorHit: r.floor_hit,
+  nearestUrl: r.nearest_url,
+  nearestTitle: r.nearest_title,
+  maxSimilarity: r.max_similarity,
 });
 
 const HANDOFF_COLUMNS = 'id, conversation_id, created_at, note_redacted, delivery_status, delivered_at';
@@ -497,8 +551,8 @@ export abstract class PgQueries implements Db, ApiStore {
     await this.run(
       `INSERT INTO conversations (id, created_at, question_redacted, lang, status, answer, sources, articles, handoff_offered,
          answered_by, floor_hit, hedged, nearest_url, nearest_title, max_similarity, latency_ms, generation_requests,
-         prompt_tokens, output_tokens, thoughts_tokens, cost_usd, country, error)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
+         prompt_tokens, output_tokens, thoughts_tokens, cost_usd, country, error, cached)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
       [
         c.id,
         c.createdAt,
@@ -523,6 +577,7 @@ export abstract class PgQueries implements Db, ApiStore {
         c.costUsd,
         c.country,
         c.error,
+        c.cached,
       ],
     );
   }
@@ -615,13 +670,19 @@ export abstract class PgQueries implements Db, ApiStore {
         output_tokens: string;
         thoughts_tokens: string;
         cost_usd: number | null;
+        cached: string;
+        cached_p50: number | null;
+        cached_p95: number | null;
       }>(
         `SELECT ${day('created_at')} AS day,
                 count(*) AS total,
-                count(*) FILTER (WHERE NOT floor_hit AND status NOT IN ('region_blocked', 'articles_only')) AS model_eligible,
+                count(*) FILTER (WHERE NOT floor_hit AND NOT cached AND status NOT IN ('region_blocked', 'articles_only')) AS model_eligible,
                 count(*) FILTER (WHERE status = 'unavailable') AS unavailable,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE status <> 'region_blocked') AS p50,
-                percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE status <> 'region_blocked') AS p95,
+                percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE status <> 'region_blocked' AND NOT cached) AS p50,
+                percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE status <> 'region_blocked' AND NOT cached) AS p95,
+                count(*) FILTER (WHERE cached) AS cached,
+                percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE cached) AS cached_p50,
+                percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) FILTER (WHERE cached) AS cached_p95,
                 coalesce(sum(prompt_tokens), 0) AS prompt_tokens,
                 coalesce(sum(output_tokens), 0) AS output_tokens,
                 coalesce(sum(thoughts_tokens), 0) AS thoughts_tokens,
@@ -664,6 +725,9 @@ export abstract class PgQueries implements Db, ApiStore {
         outputTokens: Number(r.output_tokens),
         thoughtsTokens: Number(r.thoughts_tokens),
         costUsd: r.cost_usd ?? 0,
+        cached: Number(r.cached),
+        cachedLatencyP50Ms: r.cached_p50,
+        cachedLatencyP95Ms: r.cached_p95,
       })),
       apiUsage: usage.rows.map((r) => ({
         day: r.day,
@@ -677,12 +741,67 @@ export abstract class PgQueries implements Db, ApiStore {
     };
   }
 
-  async purgeExpired(cutoffs: { readonly conversationsBefore: Date; readonly rateLimitBefore: Date }): Promise<PurgeResult> {
-    const [handoffs, conversations, events] = await this.batch([
+  async getCachedAnswers(keys: readonly string[], freshSince: Date): Promise<Map<string, CachedAnswer>> {
+    const found = new Map<string, CachedAnswer>();
+    if (keys.length === 0) return found;
+    const { rows } = await this.run<CacheRow>(
+      `SELECT ${CACHE_COLUMNS} FROM answer_cache
+       WHERE question_key = ANY($1::text[]) AND corpus_version = ${CORPUS_VERSION_SQL} AND created_at > $2`,
+      [[...keys], freshSince],
+    );
+    for (const row of rows) found.set(row.question_key, toCachedAnswer(row));
+    return found;
+  }
+
+  async putCachedAnswer(e: CachedAnswerInput, write: CacheWriteMode): Promise<boolean> {
+    // A fresh entry keeps the first answer; an expired one (or any, on an admin refresh) is replaced.
+    const result = await this.run(
+      `INSERT INTO answer_cache (${CACHE_COLUMNS})
+       SELECT $1::text, ${CORPUS_VERSION_SQL}, $2::text, $3::text, $4::timestamptz, $5::uuid, $6::text, $7::text, $8::jsonb, $9::jsonb,
+              $10::boolean, $11::text, $12::boolean, $13::text, $14::text, $15::double precision
+       ON CONFLICT (question_key, corpus_version) DO UPDATE SET
+         question_norm = EXCLUDED.question_norm, engine = EXCLUDED.engine, created_at = EXCLUDED.created_at,
+         origin_conversation_id = EXCLUDED.origin_conversation_id, status = EXCLUDED.status, answer = EXCLUDED.answer,
+         sources = EXCLUDED.sources, articles = EXCLUDED.articles, handoff_offered = EXCLUDED.handoff_offered,
+         answered_by = EXCLUDED.answered_by, floor_hit = EXCLUDED.floor_hit, nearest_url = EXCLUDED.nearest_url,
+         nearest_title = EXCLUDED.nearest_title, max_similarity = EXCLUDED.max_similarity
+       WHERE $16::boolean OR answer_cache.created_at <= $17::timestamptz
+       RETURNING 1`,
+      [
+        e.questionKey,
+        e.questionNorm,
+        e.engine,
+        e.createdAt,
+        e.originConversationId,
+        e.status,
+        e.answer,
+        JSON.stringify(e.sources),
+        JSON.stringify(e.articles),
+        e.handoffOffered,
+        e.answeredBy,
+        e.floorHit,
+        e.nearestUrl,
+        e.nearestTitle,
+        e.maxSimilarity,
+        write.mode === 'replace',
+        write.mode === 'if-expired' ? write.freshSince : e.createdAt,
+      ],
+    );
+    return (result.rowCount ?? result.rows.length) > 0;
+  }
+
+  async purgeExpired(cutoffs: PurgeCutoffs): Promise<PurgeResult> {
+    const [handoffs, conversations, events, cache] = await this.batch([
       { text: 'DELETE FROM handoffs WHERE conversation_id IN (SELECT id FROM conversations WHERE created_at < $1)', values: [cutoffs.conversationsBefore] },
       { text: 'DELETE FROM conversations WHERE created_at < $1', values: [cutoffs.conversationsBefore] },
       { text: 'DELETE FROM demo_requests WHERE ts < $1', values: [cutoffs.rateLimitBefore] },
+      { text: 'DELETE FROM answer_cache WHERE created_at <= $1', values: [cutoffs.answerCacheBefore] },
     ]);
-    return { conversations: conversations?.rowCount ?? 0, handoffs: handoffs?.rowCount ?? 0, rateLimitEvents: events?.rowCount ?? 0 };
+    return {
+      conversations: conversations?.rowCount ?? 0,
+      handoffs: handoffs?.rowCount ?? 0,
+      rateLimitEvents: events?.rowCount ?? 0,
+      answerCache: cache?.rowCount ?? 0,
+    };
   }
 }
