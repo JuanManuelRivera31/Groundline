@@ -4,16 +4,15 @@
  * the CSS custom properties; the defaults are the ones that are verified.
  */
 export const PALETTE = {
-  ink: '#1b1f24',
-  muted: '#57606a',
+  ink: '#0c1512',
+  muted: '#59655f',
   paper: '#ffffff',
-  surface: '#f5f6f4',
-  line: '#d5d9dd',
-  control: '#737c85',
-  accent: '#1f5f4a',
+  surface: '#f5f8f6',
+  line: '#dfe6e2',
+  control: '#717d77',
+  accent: '#087552',
   accentInk: '#ffffff',
-  accentSoft: '#e6efeb',
-  focus: '#1f5f4a',
+  accentSoft: '#e4f2eb',
   idkInk: '#7a4800',
   idkBg: '#fdf3e1',
   handoffInk: '#1d4f91',
@@ -24,7 +23,7 @@ export const PALETTE = {
   busyBg: '#fcece9',
   blockedInk: '#3f4750',
   blockedBg: '#eceef0',
-  codeBg: '#eef0ed',
+  codeBg: '#edf2ef',
 } as const;
 
 export type PaletteKey = keyof typeof PALETTE;
@@ -46,8 +45,9 @@ export const CONTRAST_PAIRS: readonly (readonly [PaletteKey, PaletteKey, number,
   ['busyInk', 'busyBg', 4.5, 'busy label'],
   ['blockedInk', 'blockedBg', 4.5, 'region label'],
   ['control', 'paper', 3, 'text field border'],
-  ['focus', 'paper', 3, 'focus ring'],
-  ['focus', 'surface', 3, 'focus ring on a bot turn'],
+  ['accent', 'paper', 3, 'focus ring (the accent)'],
+  ['accent', 'surface', 3, 'focus ring on a bot turn'],
+  ['accent', 'accentSoft', 3, 'focus ring on the visitor question'],
   ['accent', 'paper', 3, 'launcher button against the page'],
 ];
 

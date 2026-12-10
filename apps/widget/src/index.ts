@@ -2,7 +2,8 @@ import { defineGroundlineChat, GroundlineChat, TAG } from './widget.ts';
 
 export { GroundlineChat, TAG, defineGroundlineChat };
 export { askApi, parseAskResponse, requestHandoff } from './client.ts';
-export { viewFor } from './view.ts';
+export { EXAMPLE_LABEL, viewFor } from './view.ts';
+export type { AskResponseBody } from './types.ts';
 
 const FORWARDED = ['data-title', 'data-demo', 'data-support-url'] as const;
 

@@ -1,8 +1,8 @@
 import { askApi, requestHandoff } from './client.ts';
 import { externalLink, renderAnswer, renderInline, shortUrl, type CitationTarget } from './render.ts';
 import { WIDGET_CSS } from './styles.ts';
-import type { FetchLike } from './types.ts';
-import { DEMO_HANDOFF_NOTE, DISCLAIMER, HANDOFF_FAILED, NOTHING_RECORDED, viewFor, type TurnView } from './view.ts';
+import type { AskResponseBody, FetchLike } from './types.ts';
+import { DEMO_HANDOFF_NOTE, DISCLAIMER, EXAMPLE_LABEL, HANDOFF_FAILED, NOTHING_RECORDED, viewFor, type TurnView } from './view.ts';
 
 export const TAG = 'groundline-chat';
 export const MAX_QUESTION_CHARS = 500;
@@ -51,6 +51,8 @@ export class GroundlineChat extends HTMLElement {
   private sendButton!: HTMLButtonElement;
   private counter!: HTMLElement;
   private empty: HTMLElement | null = null;
+  private example: HTMLElement | null = null;
+  private asked = false;
 
   constructor() {
     super();
@@ -214,6 +216,34 @@ export class GroundlineChat extends HTMLElement {
     this.launcher?.focus();
   }
 
+  /**
+   * Shows a recorded exchange as a labelled example until the first real question.
+   * It calls nothing, creates no conversation and offers no hand-off. Ignored once the
+   * visitor has asked something. Returns whether the example is shown.
+   */
+  showExample(question: string, body: AskResponseBody, label = EXAMPLE_LABEL): boolean {
+    if (!this.built || this.asked || this.busy) return false;
+    this.example?.remove();
+    const doc = this.ownerDocument;
+    const box = el(doc, 'div', 'example');
+    box.appendChild(el(doc, 'p', 'example-label', label));
+    box.appendChild(el(doc, 'p', 'q', question));
+    const view = viewFor({ kind: 'response', body });
+    const turn = this.renderTurn({ ...view, offerHuman: false, conversationId: null }, 'Example answer');
+    box.appendChild(turn);
+    // Inserted without a live announcement: it is page content, not a reply.
+    this.log.setAttribute('aria-live', 'off');
+    this.empty?.remove();
+    this.empty = null;
+    this.log.appendChild(box);
+    this.example = box;
+    this.log.scrollTop = 0;
+    setTimeout(() => {
+      this.log.setAttribute('aria-live', 'polite');
+    }, 0);
+    return true;
+  }
+
   private updateCounter(): number {
     const n = codePoints(this.input.value.trim());
     this.counter.textContent = `${n} / ${MAX_QUESTION_CHARS}`;
@@ -234,8 +264,11 @@ export class GroundlineChat extends HTMLElement {
       return;
     }
     this.busy = true;
+    this.asked = true;
     this.empty?.remove();
     this.empty = null;
+    this.example?.remove();
+    this.example = null;
     this.input.value = '';
     this.updateCounter();
     this.sendButton.disabled = true;
@@ -265,12 +298,13 @@ export class GroundlineChat extends HTMLElement {
     this.log.scrollTop = this.log.scrollHeight;
   }
 
-  private renderTurn(view: TurnView): HTMLElement {
+  /** A named turn (the example) uses number 0, so real answers stay "Answer 1", "Answer 2"… */
+  private renderTurn(view: TurnView, name?: string): HTMLElement {
     const doc = this.ownerDocument;
-    const n = ++this.turns;
+    const n = name === undefined ? ++this.turns : 0;
     const turn = el(doc, 'article', `turn t-${view.tone}`);
     turn.dataset.tone = view.tone;
-    turn.setAttribute('aria-label', `Answer ${n}`);
+    turn.setAttribute('aria-label', name ?? `Answer ${n}`);
     if (view.label) turn.appendChild(el(doc, 'p', 'label', view.label));
 
     const cites = new Map<number, CitationTarget>(view.sources.map((s) => [s.n, { n: s.n, url: s.url, title: s.title }]));

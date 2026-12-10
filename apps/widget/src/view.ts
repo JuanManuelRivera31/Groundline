@@ -70,4 +70,5 @@ export function viewFor(outcome: AskOutcome): TurnView {
 export const DEMO_HANDOFF_NOTE = 'In this demo, requests are not sent to anyone. In a real deployment they go to your support team.';
 export const NOTHING_RECORDED = 'Nothing was recorded, because the assistant could not be reached.';
 export const HANDOFF_FAILED = "We couldn't record your request. Please try again in a moment.";
-export const DISCLAIMER = "AI answers can be wrong — check the cited source. Don't share personal information.";
+export const EXAMPLE_LABEL = 'Example — a real answer recorded from this demo';
+export const DISCLAIMER ="AI answers can be wrong — check the cited source. Don't share personal information.";

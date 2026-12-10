@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mount } from '../src/index.ts';
-import { CLIENT_FAILURE_TEXT, DEMO_HANDOFF_NOTE, DISCLAIMER, HANDOFF_FAILED, LABELS, NOTHING_RECORDED } from '../src/view.ts';
+import { SYSTEM_FONT, SYSTEM_MONO, WIDGET_CSS } from '../src/styles.ts';
+import { CLIENT_FAILURE_TEXT, DEMO_HANDOFF_NOTE, DISCLAIMER, EXAMPLE_LABEL, HANDOFF_FAILED, LABELS, NOTHING_RECORDED } from '../src/view.ts';
 import { defineGroundlineChat, GroundlineChat, MAX_QUESTION_CHARS, TAG } from '../src/widget.ts';
 import { BODIES, CF_1102_HTML, CONVERSATION_ID, fakeFetch, json, type Call } from './fixtures.ts';
 
@@ -284,5 +285,63 @@ describe('mount (the script tag)', () => {
     expect(mounted).toEqual([existing]);
     expect(document.querySelectorAll(TAG)).toHaveLength(1);
     expect(existing.getAttribute('data-api')).toBe('https://groundline.example.workers.dev');
+  });
+});
+
+describe('showExample (a recorded exchange shown until the first question)', () => {
+  const QUESTION = 'How do I track pageviews manually?';
+
+  it('shows the labelled question and answer with its citation and source, without calling the API or offering a person', () => {
+    const { el, root, calls } = chat({ inline: '', 'data-demo': '' });
+    expect(el.showExample(QUESTION, { ...BODIES.answered, handoff_offered: true })).toBe(true);
+    const box = root.querySelector('.example');
+    expect(box?.querySelector('.example-label')?.textContent).toBe(EXAMPLE_LABEL);
+    expect(box?.querySelector('.q')?.textContent).toBe(QUESTION);
+    const turn = box?.querySelector<HTMLElement>('article.turn');
+    expect(turn?.getAttribute('aria-label')).toBe('Example answer');
+    expect(turn?.querySelector('a.cite')?.getAttribute('href')).toBe(BODIES.answered.sources[0]?.url);
+    expect(turn?.querySelectorAll('.refs li')).toHaveLength(2);
+    expect(turn ? humanButton(turn) : null).toBeNull();
+    expect(root.querySelector('.empty')).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('is inserted without a live announcement, then the log is polite again', async () => {
+    const { el, root } = chat({ inline: '' });
+    el.showExample(QUESTION, BODIES.answered);
+    const log = root.querySelector('[role=log]');
+    expect(log?.getAttribute('aria-live')).toBe('off');
+    await settle();
+    expect(log?.getAttribute('aria-live')).toBe('polite');
+  });
+
+  it('disappears with the first real question, which is numbered as the first answer', async () => {
+    const { el, root, calls } = chat({ inline: '' }, () => json(BODIES.declined));
+    el.showExample(QUESTION, BODIES.answered);
+    await el.ask('Is Plausible better than the others?');
+    expect(root.querySelector('.example')).toBeNull();
+    expect(root.querySelectorAll('article.turn')).toHaveLength(1);
+    expect(lastTurn(root).getAttribute('aria-label')).toBe('Answer 1');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('is ignored once the visitor has asked something', async () => {
+    const { el, root } = chat({ inline: '' }, () => json(BODIES.declined));
+    await el.ask('first');
+    expect(el.showExample(QUESTION, BODIES.answered)).toBe(false);
+    expect(root.querySelector('.example')).toBeNull();
+  });
+});
+
+describe('theme variables', () => {
+  it('uses --gl-font and --gl-font-mono with system fallbacks, without declaring them on :host', () => {
+    expect(WIDGET_CSS).toContain(`font:15px/1.5 var(--gl-font,${SYSTEM_FONT})`);
+    expect(WIDGET_CSS).toContain(`var(--gl-font-mono,${SYSTEM_MONO})`);
+    expect(WIDGET_CSS).not.toMatch(/--gl-font(-mono)?\s*:/);
+  });
+
+  it('draws the focus ring with the accent, so overriding --gl-accent moves it too', () => {
+    expect(WIDGET_CSS).toContain(':focus-visible{outline:2px solid var(--gl-accent)');
+    expect(WIDGET_CSS).not.toContain('--gl-focus');
   });
 });
