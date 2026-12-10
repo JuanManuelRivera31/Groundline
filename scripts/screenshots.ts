@@ -1,12 +1,13 @@
-// pnpm screenshots --url <base> [--live] [--out docs/screenshots]
+// pnpm screenshots --url <base> [--live [--live-limit 5]] [--skip-dashboard] [--out docs/screenshots]
 //
 // Desktop (1440×900) and mobile (390×844) captures of the demo page, every widget
 // state and the sample dashboard, through the installed Chrome in headless mode.
 //
-// --live asks the deployed API real questions: at most 5 (chips 1, 3, 4, 5, 6), spaced
-// for the 3-per-minute limit, plus one real hand-off. Their responses are kept in
-// data/screenshots/live-responses.json and replayed for the mobile captures, so the
-// mobile run asks nothing. States that cannot be produced on demand (unavailable,
+// --live asks the deployed API real questions: at most --live-limit (default 5) of chips
+// 1, 3, 4, 5, 6 in that order, spaced for the 3-per-minute limit, plus one real hand-off on
+// chip 3. Their responses are merged into data/screenshots/live-responses.json (states not
+// asked keep their earlier recording) and replayed for every other capture, so the mobile
+// run and the states not asked live call nothing. States that cannot be produced on demand (unavailable,
 // articles_only, region_blocked, the 1102 page, 429) are fixtures built from the API's and
 // the engine's own messages, and their files are named "fixture".
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +26,8 @@ const BASE = (arg('--url') ?? 'http://127.0.0.1:8787').replace(/\/+$/, '');
 const OUT = join(root, arg('--out') ?? 'docs/screenshots');
 const LIVE = args.includes('--live');
 const LIVE_FILE = join(root, 'data/screenshots/live-responses.json');
-const LIVE_LIMIT = 5;
+const LIVE_LIMIT = Math.min(5, Number(arg('--live-limit') ?? 5));
+const SKIP_DASHBOARD = args.includes('--skip-dashboard');
 const LIVE_SPACING_MS = 22_000;
 
 interface Viewport {
@@ -101,8 +103,11 @@ async function open(page: CdpPage, path: string): Promise<void> {
   await new Promise((r) => setTimeout(r, 300));
 }
 
-/** The whole page, cut at `maxHeight` CSS pixels. */
-async function fullPage(page: CdpPage, name: string, maxHeight = 8000): Promise<void> {
+/** The whole page at DPR 1 (Chrome repeats tiles past ~16k device pixels), cut at `maxHeight` CSS pixels. */
+async function fullPage(page: CdpPage, name: string, maxHeight = 16000): Promise<void> {
+  const v = await page.eval<{ w: number; h: number }>('({ w: innerWidth, h: innerHeight })');
+  await page.send('Emulation.setDeviceMetricsOverride', { width: v.w, height: v.h, deviceScaleFactor: 1, mobile: v.w < 700 });
+  await new Promise((r) => setTimeout(r, 300));
   const m = await page.send<{ cssContentSize: { width: number; height: number } }>('Page.getLayoutMetrics');
   m.cssContentSize.height = Math.min(m.cssContentSize.height, maxHeight);
   const shot = await page.send<{ data: string }>('Page.captureScreenshot', {
@@ -160,18 +165,19 @@ const CHAT = `document.querySelector('groundline-chat')`;
 
 async function widgetState(page: CdpPage, v: Viewport, name: string, chip: number, opts: { hoverSource?: boolean; human?: boolean } = {}): Promise<void> {
   await open(page, '/');
-  await page.waitFor(`${CHAT}?.shadowRoot?.querySelector('textarea')`);
+  await page.waitFor(`${CHAT}?.shadowRoot?.querySelector('.example')`);
   // Taller chat for the capture, so a whole answer fits without scrolling.
   await page.eval(`${CHAT}.style.setProperty('--gl-height', '${v.mobile ? '760px' : '820px'}')`);
   await page.eval(`document.querySelectorAll('button.chip')[${String(chip)}].click()`);
-  await page.waitFor(`${CHAT}.shadowRoot.querySelector('article.turn:not(.loading)')`, 40_000);
+  // The recorded example goes away with the first question; then wait for the real turn.
+  await page.waitFor(`!${CHAT}.shadowRoot.querySelector('.example') && ${CHAT}.shadowRoot.querySelector('article.turn:not(.loading)')`, 40_000);
   await page.eval(`(() => { const r = ${CHAT}.shadowRoot; const log = r.querySelector('[role=log]'); const t = r.querySelector('article.turn'); log.scrollTop = Math.max(0, t.offsetTop - 70); })()`);
   if (opts.human) {
     await page.eval(`${CHAT}.shadowRoot.querySelector('.human button').click()`);
     await page.waitFor(`${CHAT}.shadowRoot.querySelector('.human [role=status]').textContent.length > 0`, 20_000);
   }
   await page.eval(`${CHAT}.scrollIntoView({ block: 'center' })`);
-  const target = v.mobile ? 'groundline-chat' : '#try .wrap';
+  const target = 'groundline-chat';
   await element(page, `widget-${name}-${v.name}`, target);
   if (opts.hoverSource) {
     // A second capture with the pointer on the first source, showing its verbatim quote.
@@ -196,10 +202,13 @@ async function homePage(page: CdpPage, v: Viewport): Promise<number> {
   });
   await setViewport(page, v);
   await open(page, '/');
-  await page.waitFor(`${CHAT}?.shadowRoot?.querySelector('textarea')`);
+  await page.waitFor(`${CHAT}?.shadowRoot?.querySelector('.example')`);
   await new Promise((r) => setTimeout(r, 500));
   off();
   await page.send('Network.setCacheDisabled', { cacheDisabled: false });
+  const fold = await page.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+  save(`home-fold-${v.name}`, fold.data);
+  await element(page, `widget-example-${v.name}`, 'groundline-chat');
   await fullPage(page, `home-${v.name}`);
   return bytes;
 }
@@ -231,10 +240,10 @@ async function main(): Promise<void> {
     console.log('Home page');
     for (const v of [DESKTOP, MOBILE]) report[`home_transfer_bytes_${v.name}`] = await homePage(page, v);
 
-    let live: Record<string, Fixtures> = existsSync(LIVE_FILE) ? (JSON.parse(readFileSync(LIVE_FILE, 'utf8')) as Record<string, Fixtures>) : {};
+    const live: Record<string, Fixtures> = existsSync(LIVE_FILE) ? (JSON.parse(readFileSync(LIVE_FILE, 'utf8')) as Record<string, Fixtures>) : {};
+    const askedLive = new Set<string>();
     if (LIVE) {
       console.log(`Live questions (at most ${String(LIVE_LIMIT)}, ${String(LIVE_SPACING_MS / 1000)} s apart)`);
-      live = {};
       await setViewport(page, DESKTOP);
       for (const [i, [chip, state]] of LIVE_STATES.slice(0, LIVE_LIMIT).entries()) {
         if (i > 0) await new Promise((r) => setTimeout(r, LIVE_SPACING_MS));
@@ -244,6 +253,7 @@ async function main(): Promise<void> {
         off();
         await page.send('Fetch.disable');
         live[state] = record;
+        askedLive.add(state);
         const status = record.ask ? (JSON.parse(record.ask.body) as { status?: string }).status : 'none';
         console.log(`    ${state}: HTTP ${String(record.ask?.status)} status ${String(status)}${record.handoff ? `, hand-off HTTP ${String(record.handoff.status)}` : ''}`);
       }
@@ -253,9 +263,11 @@ async function main(): Promise<void> {
 
     console.log('Widget states');
     const chipOf = new Map(LIVE_STATES.map(([chip, state]) => [state, chip]));
-    for (const v of LIVE ? [MOBILE] : [DESKTOP, MOBILE]) {
+    report.asked_live = [...askedLive];
+    for (const v of [DESKTOP, MOBILE]) {
       await setViewport(page, v);
       for (const [state, fixtures] of Object.entries(live)) {
+        if (v === DESKTOP && askedLive.has(state)) continue; // captured live above
         const off = await intercept(page, { fixtures });
         await widgetState(page, v, `${state}-replay`, chipOf.get(state) ?? 0, { hoverSource: state === 'answered', human: state === 'insufficient' });
         off();
@@ -272,8 +284,10 @@ async function main(): Promise<void> {
       }
     }
 
-    console.log('Sample dashboard');
-    for (const v of [DESKTOP, MOBILE]) await sampleDashboard(page, v);
+    if (!SKIP_DASHBOARD) {
+      console.log('Sample dashboard');
+      for (const v of [DESKTOP, MOBILE]) await sampleDashboard(page, v);
+    }
     page.close();
   } finally {
     await browser.close();

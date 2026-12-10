@@ -41,7 +41,9 @@
     "smoke:api": "node scripts/smoke-api.ts",
     "sample:build": "node scripts/build-sample-dashboard.ts",
     "build:site": "node apps/site/build.ts",
-    "screenshots": "node scripts/screenshots.ts"
+    "screenshots": "node scripts/screenshots.ts",
+    "og:image": "node scripts/og-image.ts",
+    "vitals": "node scripts/web-vitals.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
