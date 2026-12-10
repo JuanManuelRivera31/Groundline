@@ -10,10 +10,14 @@
 //                                            file: [{"label": "...", "question": "..."}, ...]
 //   burst --question "<q>" [--count 4]       back-to-back questions (the 4th in a minute gets 429)
 //   handoff --conversation <id>
+//   cached                                   ADR-0017: asks only the chips the cache lookup reports as cached,
+//                                            22 s apart; PASS when each returns cached: true and the
+//                                            Gemini call count (api_usage) does not move
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { verifyCached } from './lib/cache-warm.ts';
 
 const root = join(import.meta.dirname, '..');
 const envFile = join(root, '.env');
@@ -39,7 +43,7 @@ const { values, positionals } = parseArgs({
 const command = positionals[0];
 const base = values.url?.replace(/\/+$/, '');
 if (!command || !base) {
-  console.log('Usage: pnpm smoke:api <checks|probe|ask|burst|handoff> --url <base> [options] (see scripts/smoke-api.ts)');
+  console.log('Usage: pnpm smoke:api <checks|probe|ask|burst|handoff|cached> --url <base> [options] (see scripts/smoke-api.ts)');
   process.exit(1);
 }
 const adminToken = process.env.ADMIN_TOKEN?.trim() ?? '';
@@ -147,6 +151,21 @@ async function main(): Promise<void> {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ conversation_id: values.conversation }),
       });
+      return;
+    }
+    case 'cached': {
+      const report = await verifyCached({
+        base: base ?? '',
+        adminToken: requireAdminToken(),
+        fetch: (url, init = {}) => fetch(url, { ...init, headers: { 'user-agent': 'groundline-smoke/1.0', ...(init.headers as Record<string, string> | undefined) } }),
+        sleep: (ms) => sleep(ms),
+        log: (line) => {
+          console.log(line);
+        },
+        now: () => Date.now(),
+      });
+      if (values.out) appendFileSync(values.out, `${JSON.stringify({ command: 'cached', at: new Date().toISOString(), ...report })}\n`, 'utf8');
+      if (!report.passed) process.exitCode = 1;
       return;
     }
     default:

@@ -39,6 +39,7 @@
     "worker:secrets": "node scripts/worker-secrets.ts",
     "wrangler": "node scripts/wrangler.ts",
     "smoke:api": "node scripts/smoke-api.ts",
+    "cache:warm": "node scripts/cache-warm.ts",
     "sample:build": "node scripts/build-sample-dashboard.ts",
     "build:site": "node apps/site/build.ts",
     "screenshots": "node scripts/screenshots.ts",
