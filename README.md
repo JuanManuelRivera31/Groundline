@@ -50,8 +50,9 @@ The same Worker serves the public face of the demo as static assets ([ADR-0014](
 
 | Path | What it is |
 | --- | --- |
-| `/` | The demo page: frozen-test results, the inline chat with one suggested question per behavior, how it works, limitations |
-| `/widget.js` | The embeddable chat ([ADR-0015](docs/adr/0015-widget-web-component.md)): 8.0 KB gzip, no UI framework, shadow DOM |
+| `/` | The demo page ([ADR-0016](docs/adr/0016-demo-page-visual-system.md)): the live chat with a recorded example and one suggested question per behavior, frozen-test results, how it works, limitations, pricing and FAQ. Self-hosted Geist fonts; 61.6 KB for a first visit |
+| `/widget.js` | The embeddable chat ([ADR-0015](docs/adr/0015-widget-web-component.md)): 8.3 KB gzip, no UI framework, shadow DOM |
+| `/og-image.png` | The 1200×630 social preview, captured from `/og/` with `pnpm og:image` |
 | `/admin/` | Private panel: conversations, hand-offs, documentation gaps, usage and availability. It asks for `ADMIN_TOKEN` and keeps it in tab memory only |
 | `/sample-dashboard/` | The same panel on sample data from the dev evaluation runs (`pnpm sample:build`) |
 
@@ -68,6 +69,13 @@ The widget's optional attributes:
 
 `<groundline-chat inline>` places an always-open chat in the page instead of the floating button.
 
+Theme variables, set in the host page's CSS on `groundline-chat` (or an ancestor for the fonts):
+- `--gl-font` and `--gl-font-mono`: the chat's fonts. Unset, it uses the system fonts;
+- `--gl-accent` (with `--gl-accent-ink` and `--gl-accent-soft`): links, buttons and the focus ring. The default is checked for WCAG AA contrast; a replacement should keep at least 4.5:1 against white;
+- `--gl-height`: the inline chat's height.
+
+The element's `showExample(question, response)` shows a recorded `/v1/ask` response as a labelled example until the visitor's first question, with no API call and no hand-off button.
+
 ## Deployment (Cloudflare Workers Free + Neon Free)
 
 The demo API runs on a `workers.dev` subdomain, with the Worker placed in AWS us-east-1 next to the Neon database. It reaches Neon through Neon's HTTP endpoint. Every command reads its credentials from `.env` and prints none of them.
@@ -76,7 +84,7 @@ The demo API runs on a `workers.dev` subdomain, with the Worker placed in AWS us
 node scripts/with-db.ts NEON_DATABASE_URL db:migrate          # schema on Neon (direct connection)
 pnpm db:copy --to-env NEON_DATABASE_URL                       # embedded corpus from the local Postgres, no API calls
 pnpm worker:secrets --database-url-from NEON_DATABASE_URL     # Gemini key, IP-hash key, admin token, DATABASE_URL
-pnpm build:site                                               # demo page, widget.js, panel → apps/site/dist (static assets)
+pnpm build:site                                               # demo page, widget.js, panel → apps/site/dist (static assets; fails over budget)
 pnpm wrangler deploy                                          # CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID from .env
 pnpm smoke:api checks --url https://groundline.<subdomain>.workers.dev
 ```

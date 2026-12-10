@@ -88,3 +88,16 @@ The status mapping is a pure function (`viewFor`), tested for every case:
 - WCAG 2.2, 1.4.3 Contrast (Minimum), 1.4.11 Non-text Contrast, 1.4.13 Content on Hover or Focus: https://www.w3.org/TR/WCAG22/
 - WAI-ARIA Authoring Practices, dialog and tabs patterns: https://www.w3.org/WAI/ARIA/apg/patterns/
 - happy-dom 21.0.4 (test DOM) from the npm registry (`npm view happy-dom time`, published 2026-10-20)
+
+## Amendment (2026-12-10, S4d): theme variables and a recorded example
+
+- **Theme variables.** A host page sets them on `<groundline-chat>` (or, for the fonts, on any ancestor):
+  - **`--gl-font` and `--gl-font-mono`.** They are not declared inside the shadow root, so they inherit from the page when it sets them. `all: initial` does not reset custom properties. Unset, the chat uses the system fonts, so client sites keep them unless they choose otherwise. The demo page sets Geist (ADR-0016).
+  - **`--gl-accent`**, with `--gl-accent-ink` and `--gl-accent-soft`, colours links, buttons and the launcher. The focus ring now uses the accent too, so a replaced accent also moves the ring. The default palette (accent `#087552`) is checked by the contrast test. A replacement should keep at least 4.5:1 against white.
+  - **`--gl-height`** sets the inline height, as before.
+- **`showExample(question, response)`.** The method shows a recorded `/v1/ask` response as a labelled example ("Example — a real answer recorded from this demo") until the first real question.
+  - It calls nothing, creates no conversation and never shows the hand-off button.
+  - It is inserted with `aria-live="off"`, so it is not announced as a reply.
+  - It is ignored once the visitor has asked something.
+  - Real answers are still numbered from "Answer 1".
+- **Restyle.** Radii are now 12–16 px, borders 1 px, shadows softer, and the green is new. No text or behaviour changed. `widget.js` is 8.3 KB gzip.
