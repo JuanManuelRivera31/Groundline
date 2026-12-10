@@ -95,9 +95,10 @@ The status mapping is a pure function (`viewFor`), tested for every case:
   - **`--gl-font` and `--gl-font-mono`.** They are not declared inside the shadow root, so they inherit from the page when it sets them. `all: initial` does not reset custom properties. Unset, the chat uses the system fonts, so client sites keep them unless they choose otherwise. The demo page sets Geist (ADR-0016).
   - **`--gl-accent`**, with `--gl-accent-ink` and `--gl-accent-soft`, colours links, buttons and the launcher. The focus ring now uses the accent too, so a replaced accent also moves the ring. The default palette (accent `#087552`) is checked by the contrast test. A replacement should keep at least 4.5:1 against white.
   - **`--gl-height`** sets the inline height, as before.
+- **A dark palette.** `data-theme="dark"` on the element switches every role to `DARK_PALETTE` (light text on `#0c1612`, accent `#3fdc98` with `#03130c` button text, a status colour per label) and sets `color-scheme: dark`. The contrast test checks the same pairs on both palettes. The demo page uses it, because a white panel on its near-black page looked cut out and the page's bright green does not work on white.
 - **`showExample(question, response)`.** The method shows a recorded `/v1/ask` response as a labelled example ("Example — a real answer recorded from this demo") until the first real question.
   - It calls nothing, creates no conversation and never shows the hand-off button.
   - It is inserted with `aria-live="off"`, so it is not announced as a reply.
   - It is ignored once the visitor has asked something.
   - Real answers are still numbered from "Answer 1".
-- **Restyle.** Radii are now 12–16 px, borders 1 px, shadows softer, and the green is new. No text or behaviour changed. `widget.js` is 8.3 KB gzip.
+- **Restyle.** Radii are now 12–16 px, borders 1 px, shadows softer, and the green is new. No text or behaviour changed. `widget.js` is 8.5 KB gzip.

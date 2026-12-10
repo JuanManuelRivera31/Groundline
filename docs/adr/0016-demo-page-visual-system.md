@@ -60,7 +60,7 @@ The demo page from S4b (ADR-0014) had approved content, but its serif headings r
   - focus rings, step icons and limitation markers ≥ 3:1.
 
   It also fails if a hex colour appears outside the token block. `rgba()` is allowed only for shadows, the glow, the grid and hover tints.
-- **The widget keeps its own light palette.** Its green is `#087552`, and its pairs are checked by its own test.
+- **The chat uses the widget's dark palette** (`data-theme="dark"`, ADR-0015 amendment), checked by the widget's own contrast test. The first review used the light chat, and the white panel looked cut out of the dark page. The light palette stays the default for client sites.
 
 ### Icons and motion
 - **Icons.**
@@ -73,8 +73,8 @@ The demo page from S4b (ADR-0014) had approved content, but its serif headings r
 ### Budgets and measurement
 - **First visit to `/`:** at most 150 KB.
   - `apps/site/build.ts` derives the files from the page (its `<link>` and `<script>` references and the stylesheet's `url()`s). It counts text as gzip and WOFF2 and PNG as is, because they are already compressed.
-  - The build fails over budget. Today it is **61.6 KB**.
-  - `widget.js` keeps its 30 KB gzip budget (8.3 KB).
+  - The build fails over budget. Today it is **61.8 KB**.
+  - `widget.js` keeps its 30 KB gzip budget (8.5 KB).
 - **`pnpm vitals --url <base>`** measures LCP, CLS and FCP over CDP with the installed Chrome and the cache disabled:
   - desktop: 1440×900, no throttling;
   - mobile: 390×844 at DPR 2, with Lighthouse's "Slow 4G" DevTools values (`requestLatencyMs` 150 × 3.75 = 562.5, `downloadThroughputKbps` 1.6 × 1024 × 0.9 = 1474.56, `uploadThroughputKbps` 750 × 0.9 = 675) and `cpuSlowdownMultiplier` 4.

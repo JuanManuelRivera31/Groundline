@@ -75,7 +75,8 @@ apps/api          Hono demo API: /v1/ask, /v1/handoff, /v1/health, /v1/admin/*. 
                   (src/node/server.ts) and Cloudflare Workers (src/worker.ts, wrangler.toml).
                   Everything outside src/node is Node-free (lint-enforced).
 apps/widget       <groundline-chat> web component (widget.js): client, safe Markdown renderer, one view per
-                  status, palette with WCAG checks, theme variables (--gl-font, --gl-accent) and showExample().
+                  status, palette with WCAG checks, theme variables (--gl-font, --gl-accent), a dark palette
+                  (data-theme="dark") and showExample().
                   Browser code, no UI framework.
 apps/admin        Admin panel over a DataSource: ApiSource (/v1/admin/*, token in memory) or StaticSource
                   (public/sample-data.json, generated). Same UI for /admin and /sample-dashboard.

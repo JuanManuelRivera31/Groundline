@@ -50,8 +50,8 @@ The same Worker serves the public face of the demo as static assets ([ADR-0014](
 
 | Path | What it is |
 | --- | --- |
-| `/` | The demo page ([ADR-0016](docs/adr/0016-demo-page-visual-system.md)): the live chat with a recorded example and one suggested question per behavior, frozen-test results, how it works, limitations, pricing and FAQ. Self-hosted Geist fonts; 61.6 KB for a first visit |
-| `/widget.js` | The embeddable chat ([ADR-0015](docs/adr/0015-widget-web-component.md)): 8.3 KB gzip, no UI framework, shadow DOM |
+| `/` | The demo page ([ADR-0016](docs/adr/0016-demo-page-visual-system.md)): the live chat with a recorded example and one suggested question per behavior, frozen-test results, how it works, limitations, pricing and FAQ. Self-hosted Geist fonts; 61.8 KB for a first visit |
+| `/widget.js` | The embeddable chat ([ADR-0015](docs/adr/0015-widget-web-component.md)): 8.5 KB gzip, no UI framework, shadow DOM |
 | `/og-image.png` | The 1200×630 social preview, captured from `/og/` with `pnpm og:image` |
 | `/admin/` | Private panel: conversations, hand-offs, documentation gaps, usage and availability. It asks for `ADMIN_TOKEN` and keeps it in tab memory only |
 | `/sample-dashboard/` | The same panel on sample data from the dev evaluation runs (`pnpm sample:build`) |
@@ -73,6 +73,8 @@ Theme variables, set in the host page's CSS on `groundline-chat` (or an ancestor
 - `--gl-font` and `--gl-font-mono`: the chat's fonts. Unset, it uses the system fonts;
 - `--gl-accent` (with `--gl-accent-ink` and `--gl-accent-soft`): links, buttons and the focus ring. The default is checked for WCAG AA contrast; a replacement should keep at least 4.5:1 against white;
 - `--gl-height`: the inline chat's height.
+
+`data-theme="dark"` switches the chat to its dark palette, for dark sites; the demo page uses it. Both palettes are checked for WCAG AA contrast.
 
 The element's `showExample(question, response)` shows a recorded `/v1/ask` response as a labelled example until the visitor's first question, with no API call and no hand-off button.
 
